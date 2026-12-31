@@ -2,11 +2,12 @@ import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { supabaseCookieOptions, supabasePublicConfig } from "./config";
 
-export async function createSupabaseServerClient(options: { requireWritableCookies?: boolean } = {}) {
+export async function createSupabaseServerClient(options: { requireWritableCookies?: boolean; fetch?: typeof fetch } = {}) {
   const { url, key } = supabasePublicConfig();
   const cookieStore = await cookies();
   return createServerClient(url, key, {
     cookieOptions: supabaseCookieOptions,
+    ...(options.fetch ? { global: { fetch: options.fetch } } : {}),
     cookies: {
       getAll() {
         return cookieStore.getAll();

@@ -1,6 +1,7 @@
 import { validateJourneyInput } from "../../../data/journey";
 import { deleteItem, updateItem } from "../../../lib/journey-store";
 import { authorizeOwner } from "../../../lib/owner-auth";
+import { JourneyInputError } from "../../../lib/platform/supabase/journey";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -17,7 +18,8 @@ export async function PATCH(request: Request, { params }: Context) {
     if (!item) return Response.json({ error: "Update not found." }, { status: 404 });
     return Response.json({ item });
   } catch (error) {
-    return Response.json({ error: (error as Error).message }, { status: 409 });
+    if (error instanceof JourneyInputError) return Response.json({ error: error.message }, { status: 409 });
+    throw error;
   }
 }
 

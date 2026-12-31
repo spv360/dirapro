@@ -115,7 +115,19 @@ describe("Vercel Preview with Supabase", () => {
     assert.equal(response.status, 403);
   });
 
-  for (const [method, url] of [["POST", "/api/journey"], ["POST", "/api/journey/media"], ["POST", "/api/profile/media"], ["POST", "/api/owner/session"]]) {
+  test("profile image upload requires authentication and same-origin requests", async () => {
+    assert.equal((await send(server.base, "POST", "/api/profile/media", "{}", json)).status, 401);
+    assert.equal((await send(server.base, "POST", "/api/profile/media", "{}", { ...json, Origin: "https://evil.example" })).status, 403);
+  });
+
+  for (const url of ["/api/journey", "/api/journey/media"]) {
+    test(`POST ${url} requires authentication`, async () => {
+      assert.equal((await send(server.base, "POST", url, "{}", json)).status, 401);
+      assert.equal((await send(server.base, "POST", url, "{}", { ...json, Origin: "https://evil.example" })).status, 403);
+    });
+  }
+
+  for (const [method, url] of [["POST", "/api/owner/session"]]) {
     test(`${method} ${url} stays 503 PUBLISHING_DISABLED`, async () => {
       const response = await send(server.base, method, url, "{}", json);
       assert.equal(response.status, 503);
@@ -149,7 +161,17 @@ describe("Vercel Production with DIRA_ENABLE_ACCOUNT_WRITES=true", () => {
     assert.equal(response.status, 401);
   });
 
-  for (const [method, url] of [["POST", "/api/journey"], ["POST", "/api/journey/media"], ["POST", "/api/profile/media"], ["POST", "/api/owner/session"]]) {
+  test("profile image upload requires authentication", async () => {
+    assert.equal((await send(server.base, "POST", "/api/profile/media", "{}", json)).status, 401);
+  });
+
+  for (const url of ["/api/journey", "/api/journey/media"]) {
+    test(`POST ${url} requires authentication`, async () => {
+      assert.equal((await send(server.base, "POST", url, "{}", json)).status, 401);
+    });
+  }
+
+  for (const [method, url] of [["POST", "/api/owner/session"]]) {
     test(`${method} ${url} stays 503 PUBLISHING_DISABLED`, async () => {
       const response = await send(server.base, method, url, "{}", json);
       assert.equal(response.status, 503);

@@ -4,6 +4,7 @@ import { localProfiles } from "./local/profiles";
 import type { AuthService, MediaStorage, ProfileRepository } from "./ports";
 import { supabaseAuth } from "./supabase/auth";
 import { supabaseProfiles } from "./supabase/profiles";
+import { supabaseMedia } from "./supabase/media";
 
 export const platformBackend = process.env.DIRA_BACKEND ?? "local";
 if (platformBackend !== "local" && platformBackend !== "supabase") {
@@ -12,4 +13,4 @@ if (platformBackend !== "local" && platformBackend !== "supabase") {
 
 export const auth: AuthService = platformBackend === "supabase" ? supabaseAuth : localAuth;
 export const profiles: ProfileRepository = platformBackend === "supabase" ? supabaseProfiles : localProfiles;
-export const mediaStorage: MediaStorage = localMedia;
+export const mediaStorage: MediaStorage = platformBackend === "supabase" ? supabaseMedia : localMedia;

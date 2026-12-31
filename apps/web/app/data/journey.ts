@@ -136,7 +136,8 @@ export function validateJourneyInput(raw: unknown): ValidationResult {
   if (description.length > 2000) errors.description = "Keep the description under 2000 characters.";
   if (organization.length > 120) errors.organization = "Keep the organization under 120 characters.";
 
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date))) {
+  const parsedDate = new Date(`${date}T00:00:00Z`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== date) {
     errors.date = "Choose a valid date.";
   }
 
@@ -173,7 +174,9 @@ export function validateJourneyInput(raw: unknown): ValidationResult {
       isValidMediaFile(m.file) &&
       typeof m.mimeType === "string" &&
       mediaKindFor(m.mimeType) === m.kind &&
-      typeof m.size === "number"
+      typeof m.size === "number" &&
+      Number.isSafeInteger(m.size) && m.size > 0 && m.size <= MEDIA_RULES[m.kind].maxBytes &&
+      ({ "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "video/mp4": "mp4", "video/webm": "webm" } as Record<string, string>)[m.mimeType] === m.file.split(".").pop()
     ) {
       media = {
         kind: m.kind,

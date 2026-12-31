@@ -2,6 +2,7 @@ import { mediaStorage, profiles } from "../../../../../lib/platform";
 import { currentUser } from "../../../../../lib/platform/session";
 import type { ProfileAggregate } from "../../../../../lib/platform/types";
 import { MIME_BY_EXT, isProfileMediaFile, isUuid } from "../../../../../lib/platform/validation";
+import { mediaStream } from "../../../../../lib/media-stream";
 
 type Context = { params: Promise<{ profileId: string; file: string }> };
 
@@ -29,12 +30,12 @@ export async function GET(_request: Request, { params }: Context) {
   const bytes = await mediaStorage.read(profileId, file);
   if (!bytes) return notFound();
 
-  return new Response(new Uint8Array(bytes), {
+  return new Response(mediaStream(new Uint8Array(bytes)), {
     headers: {
       "Content-Type": MIME_BY_EXT[file.split(".").pop() ?? ""],
       "Content-Length": String(bytes.length),
       "X-Content-Type-Options": "nosniff",
-      "Cache-Control": isPublic ? "public, max-age=300" : "private, no-store",
+      "Cache-Control": "private, no-store",
     },
   });
 }

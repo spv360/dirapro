@@ -138,6 +138,7 @@ class FakeClient {
   readonly rpcCalls: { name: string; args: Record<string, unknown> }[] = [];
   currentUserId: string | null;
   private readonly profileOnEnsure?: Row;
+  readonly mediaFiles = new Map<string, { bytes: Buffer; mimeType: string }>();
   readonly auth = {
     getUser: async () => ({
       data: { user: this.currentUserId ? { id: this.currentUserId } : null },
@@ -145,7 +146,20 @@ class FakeClient {
     }),
   };
   readonly storage = {
-    from: () => ({ list: async () => ({ data: [], error: null }) }),
+    from: () => ({
+      list: async (folder: string) => ({
+        data: [...this.mediaFiles.entries()]
+          .filter(([path]) => path.startsWith(`${folder}/`))
+          .map(([path, file]) => ({ name: path.slice(folder.length + 1), metadata: { mimetype: file.mimeType, size: file.bytes.length } })),
+        error: null,
+      }),
+      download: async (path: string) => {
+        const file = this.mediaFiles.get(path);
+        return file
+          ? { data: new Blob([new Uint8Array(file.bytes)]), error: null }
+          : { data: null, error: { message: "not found" } };
+      },
+    }),
   };
 
   constructor(userId: string | null, profiles: Row[], profileOnEnsure?: Row) {
@@ -213,7 +227,7 @@ class FakeClient {
                   external_url: item.external_url,
                   category: item.category,
                 }
-              : { name: item.name, category: item.category };
+              : { ...item };
         return { ...old, ...columns, id, profile_id: target.id, sort_order: sortOrder };
       });
       this.tables[table] = [...existing.filter((item) => item.profile_id !== target.id), ...next];
@@ -359,6 +373,54 @@ describe("Supabase profile repository", () => {
     assert.equal(client.rpcCalls.some((call) => call.name === "set_profile_published"), true);
   });
 
+  test("replaces the remaining sections and preserves entry identifiers", async () => {
+      const client = new FakeClient("owner-1", [profile("11111111-1111-4111-8111-111111111111", "owner-1", "test-user")]);
+      const profiles = repository(client);
+      const experience = await profiles.replaceSection("owner-1", "experience", [{
+        organization: "Hospital", title: "Physician", employmentType: "Full-time",
+        location: "Delhi", startDate: "2020-01", endDate: "", current: true, description: "Care",
+      }]);
+      assert.equal(experience.ok, true);
+      if (!experience.ok) return;
+      const id = experience.value.experience[0].id;
+      const updated = await profiles.replaceSection("owner-1", "experience", [{
+        id, organization: "Hospital", title: "Director", employmentType: "Full-time",
+        location: "Delhi", startDate: "2020-01", endDate: "", current: true, description: "Care",
+      }]);
+      assert.equal(updated.ok, true);
+      if (updated.ok) {
+        assert.equal(updated.value.experience[0].id, id);
+        assert.equal(updated.value.experience[0].title, "Director");
+        assert.equal(updated.value.experience[0].current, true);
+      }
+
+      const education = await profiles.replaceSection("owner-1", "education", [{
+        institution: "University", qualification: "MD", fieldOfStudy: "Medicine",
+        startDate: "2010", endDate: "2015", description: "",
+      }]);
+      assert.equal(education.ok && education.value.education[0].fieldOfStudy, "Medicine");
+      const recognition = await profiles.replaceSection("owner-1", "recognition", [{
+        kind: "award", title: "Award", issuer: "University", issueDate: "2022-01",
+        credentialUrl: "https://example.com", description: "",
+      }]);
+      assert.equal(recognition.ok && recognition.value.recognition[0].credentialUrl, "https://example.com");
+      const contributions = await profiles.replaceSection("owner-1", "contributions", [{
+        title: "Program", type: "project", description: "Care", url: "", media: null,
+      }]);
+      assert.equal(contributions.ok && contributions.value.contributions[0].title, "Program");
+      const presence = await profiles.replaceSection("owner-1", "presence", [{
+        platform: "Website", label: "Official", url: "https://example.com",
+      }]);
+      assert.equal(presence.ok && presence.value.links[0].label, "Official");
+      const cleared = await profiles.replaceSection("owner-1", "experience", []);
+      assert.equal(cleared.ok && cleared.value.experience.length, 0);
+
+      for (const section of ["experience", "education", "recognition", "contributions", "presence"] as const) {
+        const result = await profiles.replaceSection("owner-2", section, []);
+        assert.equal(result.ok, false);
+      }
+  });
+
   test("rejects a mismatched owner and does not expose another user's draft", async () => {
     const client = new FakeClient("owner-1", [
       profile("11111111-1111-4111-8111-111111111111", "owner-1", "owner-one"),
@@ -373,6 +435,27 @@ describe("Supabase profile repository", () => {
     if (!result.ok) assert.equal(result.code, "NOT_FOUND");
     assert.deepEqual(client.tables.expertise ?? [], []);
     assert.equal(client.rpcCalls.some((call) => call.name === "replace_profile_section"), false);
+  });
+
+  test("verifies signed image contents before attaching to identity", async () => {
+    const profileId = "11111111-1111-4111-8111-111111111111";
+    const client = new FakeClient("owner-1", [profile(profileId, "owner-1", "test-user")]);
+    const profiles = repository(client);
+    const file = "44444444-4444-4444-8444-444444444444.png";
+    const path = `profile/${profileId}/${file}`;
+    const ref = { file, mimeType: "image/png", size: 8 };
+    const input = {
+      fullName: "Dr Test User", headline: "Researcher", username: "test-user",
+      location: "", profileImage: ref, coverImage: null,
+    };
+    client.mediaFiles.set(path, { bytes: Buffer.alloc(8, 1), mimeType: ref.mimeType });
+    const invalid = await profiles.updateIdentity("owner-1", input);
+    assert.equal(invalid.ok, false);
+    if (!invalid.ok) assert.equal(invalid.code, "INVALID_MEDIA");
+    client.mediaFiles.set(path, { bytes: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), mimeType: ref.mimeType });
+    const valid = await profiles.updateIdentity("owner-1", input);
+    assert.equal(valid.ok, true);
+    if (valid.ok) assert.deepEqual(valid.value.profile.profileImage, ref);
   });
 
   test("public lookup returns published data but omits ownership for anonymous viewers", async () => {
@@ -406,6 +489,7 @@ describe("Supabase profile repository", () => {
     const ownDraft = await profiles.getByUsernameForViewer("owner-draft", "owner-1");
     assert.equal(ownDraft?.profile.status, "draft");
     assert.equal(ownDraft?.profile.ownerId, "owner-1");
+    assert.equal(await profiles.getByUsernameForViewer("owner-draft", null), null);
     assert.equal(await profiles.getByUsernameForViewer("other-draft", "owner-1"), null);
   });
 

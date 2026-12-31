@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { demoProfile } from "../data/profile";
 import { currentProfile, sameOrigin } from "./platform/session";
-import { publishingDisabled, publishingDisabledResponse } from "./publishing";
+import { journeyWritesDisabled, publishingDisabled, publishingDisabledResponse } from "./publishing";
 
 /**
  * Minimal owner authentication: a single owner passcode (env) exchanged for an
@@ -75,6 +75,7 @@ export const ownedProfileId = demoProfile.username;
 export async function resolveOwnerProfileId(): Promise<string | null> {
   const account = await currentProfile();
   if (account) return account.aggregate.profile.id;
+  if (process.env.DIRA_BACKEND === "supabase" || publishingDisabled()) return null;
   return (await isProfileOwner(ownedProfileId)) ? ownedProfileId : null;
 }
 
@@ -84,7 +85,7 @@ export async function resolveOwnerProfileId(): Promise<string | null> {
  */
 export async function authorizeOwner(request: Request): Promise<Response | { profileId: string }> {
   const mutating = !["GET", "HEAD"].includes(request.method);
-  if (mutating && publishingDisabled()) return publishingDisabledResponse();
+  if (mutating && journeyWritesDisabled()) return publishingDisabledResponse();
 
   if (mutating && !sameOrigin(request)) {
     return Response.json({ error: "Cross-origin request rejected." }, { status: 403 });

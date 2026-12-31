@@ -17,7 +17,7 @@ function isNoSession(error: AuthError): boolean {
 }
 
 function isRateLimited(error: AuthError): boolean {
-  return ["over_request_rate_limit", "too_many_requests"].includes(error.code ?? "");
+  return error.status === 429 || ["over_request_rate_limit", "over_email_send_rate_limit", "too_many_requests"].includes(error.code ?? "");
 }
 
 function publicUser(user: { id: string; email?: string }): PublicUser {
@@ -39,6 +39,9 @@ function registrationError(error: AuthError): AuthResult<never> {
   if (isRateLimited(error)) return bad("RATE_LIMITED", "Too many attempts. Try again shortly.");
   if (error.code === "weak_password") return bad("WEAK_PASSWORD", "Choose a stronger password.");
   if (error.code === "signup_disabled") return bad("SIGNUP_DISABLED", "Registration is temporarily unavailable.");
+  if (error.name === "AuthRetryableFetchError" || (error.status ?? 0) >= 500) {
+    return bad("AUTH_UNAVAILABLE", "We could not reach the authentication service. Please try again.");
+  }
   return bad("REGISTRATION_FAILED", "We could not create your account. Please try again.");
 }
 
@@ -65,7 +68,7 @@ export function createSupabaseAuthService(
       });
 
       if (error) {
-        if (isRateLimited(error)) return registrationError(error);
+        if (isRateLimited(error) || error.name === "AuthRetryableFetchError" || (error.status ?? 0) >= 500) return registrationError(error);
         if (await usernameIsAvailable(client, input.username) === false) {
           return bad("USERNAME_TAKEN", "This username is already taken.");
         }
@@ -100,6 +103,9 @@ export function createSupabaseAuthService(
           return bad("EMAIL_NOT_VERIFIED", "Verify your email using the link we sent before signing in.");
         }
         if (isRateLimited(error)) return bad("RATE_LIMITED", "Too many attempts. Try again shortly.");
+        if (error.name === "AuthRetryableFetchError" || (error.status ?? 0) >= 500) {
+          return bad("AUTH_UNAVAILABLE", "We could not reach the authentication service. Please try again.");
+        }
         if (error.code === "invalid_credentials" || error.status === 400 || error.status === 401) {
           return bad("INVALID_CREDENTIALS", INVALID_CREDENTIALS);
         }

@@ -14,6 +14,7 @@ import {
   type JourneyStatus,
 } from "../../data/journey";
 import JourneyEntry from "./JourneyEntry";
+import { uploadMedia } from "../upload-media";
 
 type FormState = {
   type: string;
@@ -138,7 +139,7 @@ export default function JourneyStudio({
     setPreviewing(false);
   }
 
-  function chooseFile(file: File | undefined) {
+  async function chooseFile(file: File | undefined) {
     if (!file) return;
     const problem = validateMediaFile(file);
     if (problem) {
@@ -150,33 +151,15 @@ export default function JourneyStudio({
     setProgress(0);
     setLocalPreview(URL.createObjectURL(file));
 
-    const data = new FormData();
-    data.append("file", file);
-    const request = new XMLHttpRequest();
-    request.open("POST", "/api/journey/media");
-    request.upload.onprogress = (event) => {
-      if (event.lengthComputable) setProgress(Math.round((event.loaded / event.total) * 100));
-    };
-    request.onload = () => {
-      setProgress(null);
-      let body: { media?: JourneyMedia; error?: string } = {};
-      try {
-        body = JSON.parse(request.responseText);
-      } catch {}
-      if (request.status === 201 && body.media) {
-        const uploaded = body.media;
-        setForm((current) => ({ ...current, media: uploaded, currentMoment: current.currentMoment && uploaded.kind === "image" }));
-      } else {
-        setLocalPreview(null);
-        setMediaError(request.status === 401 ? "Your session expired. Sign in again." : (body.error ?? "Upload failed."));
-      }
-    };
-    request.onerror = () => {
-      setProgress(null);
+    try {
+      const uploaded = await uploadMedia<JourneyMedia>("/api/journey/media", file, setProgress);
+      setForm((current) => ({ ...current, media: uploaded, currentMoment: current.currentMoment && uploaded.kind === "image" }));
+    } catch (error) {
       setLocalPreview(null);
-      setMediaError("Upload failed. Check your connection and try again.");
-    };
-    request.send(data);
+      setMediaError(error instanceof Error ? error.message : "Upload failed.");
+    } finally {
+      setProgress(null);
+    }
   }
 
   function removeMedia() {

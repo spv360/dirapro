@@ -13,10 +13,17 @@ export async function POST(request: Request) {
     return Response.json({ error: "Enter your email or username and password." }, { status: 422 });
   }
 
-  const result = await auth.login(identifier, password);
+  let result;
+  try {
+    result = await auth.login(identifier, password);
+  } catch (error) {
+    console.error("Sign-in failed:", error);
+    return Response.json({ error: "We could not reach the authentication service. Please try again." }, { status: 503 });
+  }
   if (!result.ok) {
     const status =
       result.code === "RATE_LIMITED" ? 429 :
+      result.code === "AUTH_UNAVAILABLE" ? 503 :
       result.code === "EMAIL_REQUIRED" ? 422 :
       result.code === "EMAIL_NOT_VERIFIED" ? 403 : 401;
     return Response.json(

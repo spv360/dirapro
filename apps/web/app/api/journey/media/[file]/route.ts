@@ -1,10 +1,9 @@
-import { promises as fs } from "node:fs";
-import path from "node:path";
 import { isValidMediaFile } from "../../../../data/journey";
-import { findByMediaFile, isPublic, uploadsDir } from "../../../../lib/journey-store";
+import { findByMediaFile, isPublic, readUpload } from "../../../../lib/journey-store";
 import { resolveOwnerProfileId } from "../../../../lib/owner-auth";
 import { demoProfile } from "../../../../data/profile";
 import { profiles } from "../../../../lib/platform";
+import { mediaStream } from "../../../../lib/media-stream";
 
 const TYPES: Record<string, string> = {
   jpg: "image/jpeg",
@@ -20,34 +19,30 @@ export async function GET(request: Request, { params }: Context) {
   const { file } = await params;
   if (!isValidMediaFile(file)) return new Response("Not found", { status: 404 });
 
-  // Media of drafts, archived and private updates (and unattached uploads) is owner-only.
+  // Only attached media can be served; private items remain owner-only.
   const item = await findByMediaFile(file);
+  if (!item) return new Response("Not found", { status: 404 });
   // Public only when the item is published+public AND its profile is itself live.
-  let visible = item ? isPublic(item) : false;
-  if (item && visible && item.profileId !== demoProfile.username) {
+  let visible = isPublic(item);
+  if (visible && item.profileId !== demoProfile.username) {
     visible = (await profiles.getById(item.profileId))?.profile.status === "published";
   }
   if (!visible) {
     const owner = await resolveOwnerProfileId();
-    // Items belong to one profile; unattached uploads are visible to any signed-in owner.
-    if (!owner || (item && item.profileId !== owner)) {
+    if (!owner || item.profileId !== owner) {
       return new Response("Not found", { status: 404 });
     }
   }
 
-  const fullPath = path.join(uploadsDir(), file);
-  let size: number;
-  try {
-    size = (await fs.stat(fullPath)).size;
-  } catch {
-    return new Response("Not found", { status: 404 });
-  }
+  const bytes = await readUpload(item.profileId, file);
+  if (!bytes) return new Response("Not found", { status: 404 });
+  const size = bytes.length;
 
   const headers: Record<string, string> = {
     "Content-Type": TYPES[file.split(".").pop() ?? ""],
     "Accept-Ranges": "bytes",
     "X-Content-Type-Options": "nosniff",
-    "Cache-Control": visible ? "public, max-age=300" : "private, no-store",
+    "Cache-Control": "private, no-store",
   };
 
   // Range support so video can seek and play in Safari.
@@ -66,16 +61,13 @@ export async function GET(request: Request, { params }: Context) {
     }
   }
 
-  const handle = await fs.open(fullPath, "r");
   const length = end - start + 1;
-  const buffer = Buffer.alloc(length);
-  await handle.read(buffer, 0, length, start);
-  await handle.close();
+  const buffer = new Uint8Array(bytes.subarray(start, end + 1));
 
   headers["Content-Length"] = String(length);
   if (range) {
     headers["Content-Range"] = `bytes ${start}-${end}/${size}`;
-    return new Response(buffer, { status: 206, headers });
+    return new Response(mediaStream(buffer), { status: 206, headers });
   }
-  return new Response(buffer, { headers });
+  return new Response(mediaStream(buffer), { headers });
 }

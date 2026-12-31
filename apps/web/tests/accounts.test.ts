@@ -46,7 +46,11 @@ describe("section validation", () => {
   test("drops end date for current roles and ignores unknown media", () => {
     const result = validateList("experience", [{ title: "A", organization: "B", startDate: "2022-05", endDate: "2023-01", current: true }]);
     assert.ok(result.ok);
-    if (result.ok) assert.equal(result.value[0].endDate, "");
+    if (result.ok) {
+      assert.equal(result.value[0].endDate, "");
+      assert.equal(result.value[0].employmentType, "Full-time");
+    }
+    assert.ok(!validateList("experience", [{ title: "A", organization: "B", employmentType: "invalid" }]).ok);
     assert.ok(!validateList("contributions", [{ title: "T", media: { file: "../../etc/passwd", mimeType: "image/png", size: 1 } }]).ok);
   });
   test("caps list length and trims interests", () => {

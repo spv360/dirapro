@@ -72,7 +72,7 @@ const account = (n: string) => ({ fullName: `Test ${n}`, email: `${n}@example.co
 
 describe("local accounts", () => {
   let server: Server;
-  before(async () => { server = await start(3081, { DIRA_SESSION_TTL_SECONDS: "3" }); });
+  before(async () => { server = await start(3081, { DIRA_SESSION_TTL_SECONDS: "60" }); });
   after(() => stop(server.child));
 
   const a = () => new Client(server.base);
@@ -320,6 +320,9 @@ describe("local accounts", () => {
   });
 
   test("media: validation, ownership and visibility", async () => {
+    assert.equal((await alice.json("POST", "/api/profile/media", { type: "image/png", size: PNG.length })).body.proxy, true);
+    assert.equal((await alice.json("POST", "/api/profile/media", { type: "image/png", size: 8 * 1024 * 1024 + 1 })).status, 413);
+    assert.equal((await alice.json("POST", "/api/profile/media", { type: "image/gif", size: 100 })).status, 415);
     assert.equal((await alice.req("POST", "/api/profile/media", upload(PNG, "image/gif", "a.gif"))).status, 415);
     assert.equal((await alice.req("POST", "/api/profile/media", upload(Buffer.from("not an image at all"), "image/png"))).status, 415);
     assert.equal((await alice.req("POST", "/api/profile/media", upload(Buffer.alloc(8 * 1024 * 1024 + 1, 1), "image/png"))).status, 413);
@@ -372,6 +375,8 @@ describe("local accounts", () => {
   });
 
   test("Journey media visibility follows item status, visibility and profile publication", async () => {
+    assert.equal((await alice.json("POST", "/api/journey/media", { type: "video/mp4", size: 60 * 1024 * 1024 })).body.proxy, true);
+    assert.equal((await alice.json("POST", "/api/journey/media", { type: "video/mp4", size: 60 * 1024 * 1024 + 1 })).status, 413);
     const base = { type: "Building", description: "d", date: "2026-01-15", organization: "", tags: [], externalUrl: "", featured: false, currentMoment: false };
     const make = async (title: string, status: string, visibility: string) => {
       const up = await alice.json("POST", "/api/journey/media", upload(PNG, "image/png"));
@@ -390,6 +395,12 @@ describe("local accounts", () => {
     // profile is published (from earlier tests): only the published public item is public
     await alice.json("POST", "/api/profile/publish", { published: true });
     assert.equal(await status(anon, pub.url), 200);
+    const partial = await anon.req("GET", pub.url, undefined, { Range: "bytes=0-3" });
+    assert.equal(partial.status, 206);
+    assert.equal(partial.headers.get("content-range"), `bytes 0-3/${PNG.length}`);
+    assert.equal(partial.headers.get("cache-control"), "private, no-store");
+    assert.deepEqual(Buffer.from(await partial.arrayBuffer()), PNG.subarray(0, 4));
+    assert.equal((await anon.req("GET", pub.url, undefined, { Range: `bytes=${PNG.length}-` })).status, 416);
     for (const hidden of [priv, draft, arch]) {
       assert.equal(await status(anon, hidden.url), 404, hidden.title);
       assert.equal(await status(bob, hidden.url), 404, `${hidden.title} (other user)`);
@@ -431,12 +442,19 @@ describe("local accounts", () => {
     assert.equal((await a().req("GET", "/logout")).status, 303);
   });
 
+});
+
+describe("local session expiry", () => {
+  let server: Server;
+  before(async () => { server = await start(3083, { DIRA_SESSION_TTL_SECONDS: "3" }); });
+  after(() => stop(server.child));
+
   test("sessions expire", async () => {
-    const c = a();
-    await c.json("POST", "/api/auth/login", { identifier: "user-bob", password: "correct-horse-9" });
-    assert.equal((await c.json("GET", "/api/profile")).status, 200);
+    const client = new Client(server.base);
+    assert.equal((await client.json("POST", "/api/auth/register", account("expiry"))).status, 201);
+    assert.equal((await client.json("GET", "/api/profile")).status, 200);
     await new Promise((resolve) => setTimeout(resolve, 3500));
-    assert.equal((await c.json("GET", "/api/profile")).status, 401);
+    assert.equal((await client.json("GET", "/api/profile")).status, 401);
   });
 });
 
@@ -462,7 +480,7 @@ describe("production (VERCEL=1): accounts disabled", () => {
     for (const [method, url, body] of calls) {
       const response = await c.json(method, url, body);
       assert.equal(response.status, 503, `${method} ${url}`);
-      assert.equal(response.body.code, "ACCOUNTS_DISABLED", `${method} ${url}`);
+      assert.equal(response.body.code, url === "/api/profile/media" ? "PUBLISHING_DISABLED" : "ACCOUNTS_DISABLED", `${method} ${url}`);
       assert.equal(response.headers.has("set-cookie"), false, `${method} ${url}`);
     }
   });

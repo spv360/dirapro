@@ -7,7 +7,7 @@ import { postJson } from "./api";
 
 type Errors = Record<string, string>;
 
-function PasswordInput({ id, value, onChange, autoComplete, error, describedBy }: {
+export function PasswordInput({ id, value, onChange, autoComplete, error, describedBy }: {
   id: string; value: string; onChange: (v: string) => void; autoComplete: string; error?: string; describedBy?: string;
 }) {
   const [shown, setShown] = useState(false);
@@ -67,6 +67,7 @@ export function RegisterForm() {
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
+    if (busy) return;
     setBusy(true);
     setErrors({});
     setFormError("");
@@ -160,6 +161,7 @@ export function LoginForm({ emailOnly = false, notice }: { emailOnly?: boolean; 
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
+    if (busy) return;
     setBusy(true);
     setError("");
     const result = await postJson<unknown>("/api/auth/login", "POST", { identifier, password });
@@ -183,6 +185,7 @@ export function LoginForm({ emailOnly = false, notice }: { emailOnly?: boolean; 
         <label htmlFor="password">Password</label>
         <PasswordInput id="password" value={password} onChange={setPassword} autoComplete="current-password" />
       </div>
+      {emailOnly ? <p className="acct-alt"><Link href="/forgot-password">Forgot password?</Link></p> : null}
       {error ? <p className="journey-error" role="alert">{error}</p> : null}
       <button type="submit" className="button button-primary" disabled={busy}>
         {busy ? "Signing in…" : "Sign in"}

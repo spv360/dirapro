@@ -1,7 +1,7 @@
 import type { ProfileAggregate } from "../../lib/platform/types";
 
 export type ProfileView = ProfileAggregate & { completion: { percent: number; missing: string[] } };
-export type ApiResult<T> = { ok: true; data: T } | { ok: false; status: number; message: string; errors: Record<string, string> };
+export type ApiResult<T> = { ok: true; data: T } | { ok: false; status: number; message: string; errors: Record<string, string>; code?: string };
 
 export async function call<T>(url: string, init?: RequestInit): Promise<ApiResult<T>> {
   try {
@@ -13,6 +13,7 @@ export async function call<T>(url: string, init?: RequestInit): Promise<ApiResul
       status: response.status,
       message: typeof body.error === "string" ? body.error : "Something went wrong. Please try again.",
       errors: body.errors && typeof body.errors === "object" ? body.errors : {},
+      ...(typeof body.code === "string" ? { code: body.code } : {}),
     };
   } catch {
     return { ok: false, status: 0, message: "Network error. Check your connection and try again.", errors: {} };
