@@ -5593,3 +5593,267 @@ footer {
     margin-top: 8px;
   }
 }
+
+/* =========================================================
+   Mobile profile cohesion: later sections share the chapter style
+========================================================= */
+
+@media (max-width: 640px) {
+  /* The next chapter supplies its own opening space */
+  .profile-hero {
+    padding-bottom: 8px;
+  }
+
+  :is(#biography, #education, #knowledge, #portfolio, #public-moments, #public-presence, #evidence) {
+    padding: 64px 0;
+    border-top: 0;
+    background: none;
+  }
+
+  :is(#biography, #education, #knowledge, #portfolio, #public-moments, #public-presence, #evidence)::before {
+    content: "";
+    display: block;
+    width: 40px;
+    height: 2px;
+    margin-bottom: 22px;
+    background: var(--foreground);
+  }
+
+  :is(#biography, #education, #knowledge, #portfolio, #public-presence, #evidence) .profile-section-intro {
+    gap: 16px;
+    margin-bottom: 36px;
+  }
+
+  :is(#biography, #education, #knowledge, #portfolio, #public-presence, #evidence) .profile-section-intro .eyebrow,
+  #public-moments .section-eyebrow {
+    margin: 0;
+    color: var(--accent);
+  }
+
+  :is(#biography, #education, #knowledge, #portfolio, #public-presence, #evidence) .profile-section-intro h2,
+  #public-moments .profile-public-moments__heading h2 {
+    max-width: none;
+    margin-top: 14px;
+    font-size: clamp(2.1rem, 10vw, 2.7rem);
+    line-height: 1.02;
+    letter-spacing: -0.035em;
+  }
+
+  :is(#biography, #education, #knowledge, #portfolio, #public-presence, #evidence) .profile-section-intro p:not(.eyebrow),
+  #public-moments .profile-public-moments__heading p:last-child {
+    font-size: 0.9rem;
+    line-height: 1.7;
+  }
+
+  #public-moments .profile-public-moments__heading {
+    gap: 16px;
+    margin-bottom: 36px;
+  }
+
+  /* Ruled entries instead of cards */
+  #biography .profile-biography-card,
+  :is(#biography, #education) .appointment-card__body,
+  #knowledge .knowledge-card,
+  #knowledge .knowledge-card:hover,
+  #portfolio .portfolio-card,
+  #public-presence .presence-link-card,
+  #public-presence .presence-link-card:hover {
+    padding: 24px 0;
+    transform: none;
+    border: 0;
+    border-top: 1px solid rgba(17, 19, 24, 0.12);
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    overflow-wrap: break-word;
+  }
+
+  :is(#biography, #knowledge, #public-moments) :is(.profile-biography-card > span, .appointment-card__meta span, .knowledge-card__meta span, .public-moment-card__meta span) {
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  :is(#biography, #knowledge, #public-moments) :is(.appointment-card__meta, .knowledge-card__meta, .public-moment-card__meta) {
+    gap: 4px 14px;
+  }
+
+  #biography .profile-biography-card {
+    margin-bottom: 0;
+  }
+
+  /* Appointments: the period alone replaces the timeline rail */
+  :is(#biography, #education) .appointment-list {
+    gap: 0;
+  }
+
+  :is(#biography, #education) .appointment-card {
+    gap: 0;
+    padding: 24px 0 0;
+    border-top: 1px solid rgba(17, 19, 24, 0.12);
+  }
+
+  :is(#biography, #education) .appointment-card::before,
+  :is(#biography, #education) .appointment-card__rail::after {
+    display: none;
+  }
+
+  :is(#biography, #education) .appointment-card__rail {
+    padding: 0;
+  }
+
+  :is(#biography, #education) .appointment-card__body {
+    padding: 14px 0 24px;
+    border: 0;
+  }
+
+  :is(#biography, #education) .appointment-card h3 {
+    margin-top: 16px;
+    line-height: 1.1;
+  }
+
+  #knowledge .knowledge-stack {
+    gap: 0;
+  }
+
+  /* The desktop grid gap would stack on top of each child's own margin */
+  #knowledge .knowledge-card {
+    gap: 0;
+  }
+
+  #knowledge .knowledge-card h3 {
+    margin-top: 14px;
+    line-height: 1.1;
+  }
+
+  #knowledge .knowledge-card a {
+    justify-self: start;
+    margin-top: 8px;
+  }
+
+  #public-presence .presence-link-card:first-child {
+    margin-top: -8px;
+  }
+
+  #public-moments .public-moment-feature {
+    margin-bottom: 24px;
+    border: 0;
+    background: none;
+  }
+
+  #public-moments .public-moment-feature__media {
+    overflow: hidden;
+    border-radius: 14px;
+  }
+
+  #public-moments .public-moment-feature__body {
+    padding: 20px 0 0;
+  }
+
+  #public-moments .public-moment-feature h3 {
+    max-width: none;
+    margin-top: 14px;
+    font-size: 1.9rem;
+    line-height: 1.08;
+    letter-spacing: -0.03em;
+  }
+
+  #public-moments .public-moment-card__link {
+    align-self: flex-start;
+    justify-content: flex-start;
+    min-width: 0;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+
+  #public-moments .public-moment-card__link--placeholder {
+    min-height: 0;
+  }
+
+  /* Evidence: flush with the page gutter, and an odd last item fills its row */
+  #evidence .profile-evidence-card:nth-child(odd) {
+    padding-left: 0;
+  }
+
+  #evidence .profile-evidence-card:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+
+  #evidence .profile-evidence-card > span {
+    letter-spacing: 0.06em;
+    overflow-wrap: anywhere;
+  }
+
+  /* Closing: same gutter as the page, without the shadow that clipped into a grey box */
+  .profile-closeout {
+    width: min(calc(100% - 32px), var(--container));
+    padding: 16px 0 40px;
+  }
+
+  .profile-closeout::before {
+    display: none;
+  }
+
+  .profile-closeout__content {
+    border-radius: 24px;
+    box-shadow: none;
+  }
+
+  .profile-closeout__cta {
+    min-height: 52px;
+    text-wrap: balance;
+  }
+
+  /* Touch targets */
+  .profile-nav .brand,
+  .profile-nav-back,
+  .profile-footer span,
+  .profile-footer a,
+  #knowledge .knowledge-card a,
+  #portfolio .portfolio-card a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  .profile-footer {
+    gap: 0;
+  }
+
+  .profile-current-moment__navigation {
+    gap: 0;
+    margin-left: -10px;
+  }
+
+  .profile-current-moment__indicator,
+  .profile-current-moment__indicator--active {
+    display: grid;
+    place-items: center;
+    width: 29px;
+    height: 44px;
+    border: 0;
+    background: none;
+  }
+
+  .profile-current-moment__indicator::before {
+    content: "";
+    width: 9px;
+    height: 9px;
+    border: 1px solid var(--muted);
+    border-radius: 50%;
+  }
+
+  .profile-current-moment__indicator--active::before {
+    border-color: var(--accent);
+    background: var(--accent);
+  }
+
+  .profile-current-moment__indicator:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -4px;
+    border-radius: 8px;
+  }
+}
