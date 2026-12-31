@@ -3936,34 +3936,6 @@ footer {
     padding: 20px 0;
   }
 
-  .profile-hero {
-    padding: 68px 0 82px;
-  }
-
-  .profile-hero h1 {
-    font-size: clamp(3.35rem, 15vw, 4.8rem);
-  }
-
-  .profile-hero h2 {
-    font-size: 1.5rem;
-  }
-
-  .profile-portrait {
-    min-height: 300px;
-  }
-
-  .profile-portrait-mark {
-    left: 24px;
-    bottom: 24px;
-    width: 126px;
-    height: 126px;
-    font-size: 3.3rem;
-  }
-
-  .profile-panel-body {
-    padding: 20px 2px 4px;
-  }
-
   .profile-section {
     padding: 88px 0;
   }
@@ -5032,18 +5004,193 @@ footer {
   .acct-username span {
     display: none;
   }
-
-  .profile-portrait-photo {
-    left: 24px;
-    bottom: 24px;
-    width: 126px;
-    height: 126px;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .acct-image__progress span,
   .acct-sections a {
     transition: none;
+  }
+}
+
+/* Mobile profile hero: portrait-led editorial layout */
+@media (max-width: 640px) {
+  .profile-hero {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    width: min(calc(100% - 32px), var(--container));
+    padding: 16px 0 64px;
+  }
+
+  /* Lets the portrait and "Known for" be ordered around the identity copy */
+  .profile-hero-panel {
+    display: contents;
+  }
+
+  .profile-panel-label,
+  .profile-hero-copy > .eyebrow,
+  .profile-biography-preview {
+    display: none;
+  }
+
+  .profile-portrait {
+    order: -1;
+    z-index: 1;
+    height: min(104vw, 460px);
+    min-height: 0;
+    margin: 0;
+    border-radius: 24px;
+    box-shadow: var(--shadow-panel);
+  }
+
+  .profile-portrait:has(.profile-portrait-photo)::after {
+    content: "";
+    position: absolute;
+    inset: 55% 0 0;
+    background: linear-gradient(transparent, rgba(17, 19, 24, 0.62));
+    pointer-events: none;
+  }
+
+  .profile-portrait-photo {
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-position: center top;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .profile-portrait-mark {
+    inset: 0;
+    width: min(58vw, 250px);
+    height: min(58vw, 250px);
+    margin: auto;
+    font-size: clamp(4.6rem, 23vw, 6.4rem);
+  }
+
+  .profile-portrait-caption {
+    z-index: 1;
+    left: 20px;
+    top: auto;
+    bottom: 18px;
+  }
+
+  .profile-portrait:has(.profile-portrait-photo) .profile-portrait-caption {
+    color: #fff;
+  }
+
+  .profile-hero-copy {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .profile-identity-meta {
+    display: contents;
+  }
+
+  .profile-hero h1 {
+    margin-top: 28px;
+    font-size: clamp(2.7rem, 13vw, 4rem);
+    line-height: 0.94;
+    letter-spacing: -0.05em;
+    overflow-wrap: break-word;
+    text-wrap: balance;
+  }
+
+  .profile-hero h2 {
+    margin-top: 14px;
+    font-size: clamp(1.3rem, 6vw, 1.55rem);
+    line-height: 1.18;
+    letter-spacing: -0.02em;
+    overflow-wrap: break-word;
+    text-wrap: balance;
+  }
+
+  .profile-location {
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid rgba(17, 19, 24, 0.12);
+    font-size: 0.7rem;
+    line-height: 1.6;
+  }
+
+  .profile-connection-cta {
+    order: 1;
+    min-height: 52px;
+    margin-top: 20px;
+    border-color: var(--foreground);
+    background: var(--foreground);
+    color: #fff;
+  }
+
+  .profile-connection-cta:hover {
+    border-color: var(--accent);
+    background: var(--accent);
+  }
+
+  .profile-summary,
+  .profile-hero-actions,
+  .profile-hero-signals,
+  .profile-hero-links {
+    order: 2;
+  }
+
+  .profile-summary {
+    margin-top: 26px;
+    font-size: 0.98rem;
+    line-height: 1.75;
+  }
+
+  .profile-hero-actions {
+    gap: 4px 24px;
+    margin-top: 16px;
+  }
+
+  .profile-text-link {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    padding: 0;
+  }
+
+  .profile-hero-signals {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 22px;
+  }
+
+  .profile-hero-signals li {
+    padding: 16px 14px;
+    border-radius: 14px;
+  }
+
+  .profile-hero-links {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    margin-top: 16px;
+  }
+
+  .profile-primary-link {
+    min-height: 0;
+    padding: 14px 16px;
+    gap: 6px;
+    border-radius: 14px;
+    overflow-wrap: anywhere;
+  }
+
+  .profile-panel-body {
+    order: 1;
+    position: relative;
+    z-index: 1;
+    padding: 40px 0 0;
+  }
+}
+
+@media (max-width: 640px) and (prefers-reduced-motion: no-preference) {
+  .profile-portrait {
+    animation: hero-enter 900ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
   }
 }
