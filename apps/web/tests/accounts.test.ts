@@ -148,6 +148,18 @@ describe("completion and mapping", () => {
     assert.match(journey(0, 2).summary, /not public yet/);
     assert.equal(journey(1, 2).state, "complete");
   });
+  test("percentage, missing list and workspace areas agree for every core combination", () => {
+    const fields = ["fullName", "location", "profileImage", "headline", "biography", "knownFor"] as const;
+    for (let mask = 0; mask < 1 << fields.length; mask++) {
+      const profile = { ...empty.profile } as Record<string, unknown>;
+      fields.forEach((field, i) => { profile[field] = mask & (1 << i) ? "x" : field === "profileImage" ? null : ""; });
+      const agg = { ...empty, profile } as unknown as ProfileAggregate;
+      const { percent, missing } = profileCompletion(agg);
+      const core = profileAreas(agg, noJourney).filter((a) => a.core);
+      assert.equal(percent === 100, core.every((a) => a.state === "complete"), `mask ${mask}`);
+      assert.equal(missing.includes("Expertise"), core[2].state !== "complete", `mask ${mask}`);
+    }
+  });
   test("maps an empty profile without sections that would crash renderers", () => {
     const mapped = toDiraProfile({ ...empty, profile: { ...empty.profile, headline: "Cardiologist" } });
     assert.equal(mapped.identity.initials, "AR");

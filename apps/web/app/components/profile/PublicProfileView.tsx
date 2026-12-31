@@ -27,6 +27,7 @@ type PublicProfileViewProps = {
   /** Preview mode hides Journey (it is not part of the draft being edited). */
   hideJourney?: boolean;
   currentMoment: DiraProfile["currentMoment"];
+  shareUrl?: string;
 };
 
 /** Presentational profile. Sections with no data are omitted so new profiles never render empty shells. */
@@ -37,6 +38,7 @@ export default function PublicProfileView({
   manageHref,
   hideJourney = false,
   currentMoment,
+  shareUrl,
 }: PublicProfileViewProps) {
   const hasMoments = currentMoment.moments.length > 0;
   const hasWorld = profile.publicMoments.length + profile.media.length > 0;
@@ -64,7 +66,7 @@ export default function PublicProfileView({
 
       {navSections.length > 1 ? <ProfileSectionNav sections={navSections} /> : null}
 
-      <ProfileHero profile={profile} />
+      <ProfileHero profile={profile} shareUrl={shareUrl} />
 
       {hasMoments ? (
         <div className="profile-story-grid">

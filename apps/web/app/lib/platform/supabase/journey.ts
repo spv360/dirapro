@@ -97,6 +97,8 @@ export function createSupabaseJourneyRepository(
       p_profile_id: profileId, p_item_id: id, p_item: input,
     });
     if (error) {
+      // The attachment was already claimed for cleanup.
+      if (error.code === "DM001") throw new JourneyInputError("Uploaded media was not found. Upload it again.");
       if (["22023", "23505", "23514", "23502", "22P02"].includes(error.code ?? "")) {
         throw new JourneyInputError("Unable to save this update. Check its fields and attachment.");
       }

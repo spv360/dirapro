@@ -216,6 +216,129 @@ describe("local accounts", () => {
     assert.equal((await alice.json("POST", "/api/profile/publish", { published: false })).status, 200);
     assert.equal((await a().req("GET", "/profile/user-alice")).status, 404);
     await alice.json("POST", "/api/profile/publish", { published: true });
+
+    const blanked = await alice.json("PATCH", "/api/profile", { section: "identity", data: { fullName: "Dr Alice Test", headline: "  ", username: "user-alice", location: "Pune", profileImage: null, coverImage: null } });
+    assert.equal(blanked.status, 422);
+    assert.match(blanked.body.errors.headline, /unpublish/);
+  });
+
+  test("hero shows Known For and the biography preview once each, separately from expertise", async () => {
+    const dora = a();
+    assert.equal((await dora.json("POST", "/api/auth/register", account("dora"))).status, 201);
+    const save = async (section: string, data: unknown) =>
+      assert.equal((await dora.json("PATCH", "/api/profile", { section, data })).status, 200);
+    const page = async () => {
+      const html = (await (await dora.req("GET", "/profile/user-dora")).text()).replace(/<script[\s\S]*?<\/script>/g, "");
+      return { html, hero: /<section class="profile-hero"[\s\S]*?<\/section>/.exec(html)![0] };
+    };
+    const times = (text: string, part: string) => text.split(part).length - 1;
+    const biography = "Dora studies rivers. Dora advises cities. Dora also teaches.";
+
+    await save("expertise", [{ name: "Hydrology", category: "domain" }]);
+    const empty = await page();
+    assert.doesNotMatch(empty.hero, /Known for|Hydrology|profile-summary|profile-biography-preview/);
+    assert.match(empty.html, /Hydrology/);
+
+    await save("about", { biography, knownFor: "", interests: [] });
+    const biographyOnly = await page();
+    assert.equal(times(biographyOnly.hero, "Dora studies rivers."), 1);
+    assert.doesNotMatch(biographyOnly.hero, /Known for|Dora also teaches/);
+    assert.equal(times(biographyOnly.html, "Dora also teaches."), 1);
+
+    await save("about", { biography, knownFor: "Making floods predictable", interests: [] });
+    const both = await page();
+    assert.equal(times(both.hero, "Making floods predictable"), 1);
+    assert.equal(times(both.hero, "Dora studies rivers."), 1);
+    assert.match(both.hero, /Known for/);
+    assert.doesNotMatch(both.hero, /Hydrology/);
+    assert.equal(times(both.html, "Dora also teaches."), 1);
+    assert.match(both.html, /Hydrology/);
+  });
+
+  test("social preview metadata is per profile, public only and server rendered", async () => {
+    const head = async (url: string, client = a()) => {
+      const response = await client.req("GET", url, undefined, { "User-Agent": "TelegramBot (like TwitterBot)" });
+      const html = await response.text();
+      return { status: response.status, html, head: html.slice(0, html.indexOf("</head>")) };
+    };
+    const meta = (html: string, key: string) =>
+      new RegExp(`<meta (?:property|name)="${key}" content="([^"]*)"`).exec(html)?.[1];
+    const create = async (name: string, headline: string, knownFor: string, photo: boolean) => {
+      const client = a();
+      assert.equal((await client.json("POST", "/api/auth/register", account(name))).status, 201);
+      const uploaded = photo ? await client.json("POST", "/api/profile/media", upload(PNG, "image/png")) : null;
+      assert.equal((await client.json("PATCH", "/api/profile", { section: "identity", data: {
+        fullName: `Share ${name}`, headline, username: `user-${name}`, location: "",
+        profileImage: uploaded?.body.media ?? null, coverImage: null,
+      } })).status, 200);
+      assert.equal((await client.json("PATCH", "/api/profile", { section: "about", data: { biography: "", knownFor, interests: [], careerFocus: "" } })).status, 200);
+      return client;
+    };
+
+    const gita = await create("gita", "Barrister", "Gita is known for land law.", true);
+    const draft = await head("/profile/user-gita", gita);
+    assert.equal(draft.status, 200);
+    assert.doesNotMatch(draft.head, /Share gita|Barrister|land law|og:url|rel="canonical"/);
+    assert.doesNotMatch(draft.html, /profile-share-trigger/);
+    assert.equal((await head("/profile/user-gita")).status, 404);
+    assert.doesNotMatch((await head("/profile/user-gita")).html, /land law|Barrister/);
+
+    const hari = await create("hari", "Curator", "Hari is known for city museums.", false);
+    for (const client of [gita, hari]) {
+      assert.equal((await client.json("POST", "/api/profile/publish", { published: true })).status, 200);
+    }
+
+    const first = await head("/profile/user-gita");
+    assert.equal(meta(first.head, "og:title"), "Share gita — Barrister");
+    assert.equal(meta(first.head, "og:description"), "Gita is known for land law.");
+    assert.equal(meta(first.head, "og:url"), "https://www.dira.world/profile/user-gita");
+    assert.equal(meta(first.head, "og:site_name"), "DiraPro");
+    assert.equal(meta(first.head, "twitter:card"), "summary");
+    assert.match(first.head, /<link rel="canonical" href="https:\/\/www\.dira\.world\/profile\/user-gita"/);
+    assert.match(first.html, /profile-share-trigger/);
+    assert.doesNotMatch(first.head, /@example\.com/);
+    const image = new URL(meta(first.head, "og:image")!);
+    const served = await a().req("GET", image.pathname);
+    assert.equal(served.status, 200);
+    assert.equal(served.headers.get("content-type"), "image/png");
+
+    const second = await head("/profile/user-hari");
+    assert.equal(meta(second.head, "og:title"), "Share hari — Curator");
+    assert.equal(meta(second.head, "og:description"), "Hari is known for city museums.");
+    assert.equal(meta(second.head, "og:image"), "https://www.dira.world/og-profile");
+    assert.equal(meta(second.head, "twitter:card"), "summary_large_image");
+    const fallback = await a().req("GET", "/og-profile");
+    assert.equal(fallback.status, 200);
+    assert.equal(fallback.headers.get("content-type"), "image/png");
+
+    assert.equal((await gita.json("POST", "/api/profile/publish", { published: false })).status, 200);
+    assert.equal((await head("/profile/user-gita")).status, 404);
+    assert.equal((await a().req("GET", image.pathname)).status, 404);
+  });
+
+  test("onboarding data and Completion Workspace report the same percentage as a profile fills up", async () => {
+    const erin = a();
+    assert.equal((await erin.json("POST", "/api/auth/register", account("erin"))).status, 201);
+    const save = async (section: string, data: unknown) =>
+      assert.equal((await erin.json("PATCH", "/api/profile", { section, data })).status, 200);
+    const identity = (location: string) =>
+      ({ fullName: "Erin Test", headline: "Architect", username: "user-erin", location, profileImage: null, coverImage: null });
+    const check = async (percent: number) => {
+      const { completion } = (await erin.json("GET", "/api/profile")).body.profile;
+      assert.equal(completion.percent, percent);
+      const dashboard = await (await erin.req("GET", "/dashboard")).text();
+      assert.match(dashboard, new RegExp(`aria-valuenow="${percent}"`));
+      assert.equal((await erin.req("GET", "/onboarding")).status, 200);
+      return completion.missing as string[];
+    };
+
+    await check(0);
+    await save("identity", identity(""));
+    assert.ok((await check(20)).includes("Identity"));
+    await save("identity", identity("Pune"));
+    await save("about", { biography: "Erin designs hospitals.", interests: [] });
+    await save("expertise", [{ name: "Healthcare design", category: "domain" }]);
+    assert.deepEqual(await check(90), ["Profile photograph", "Experience", "Education", "Recognition", "Contributions", "Public presence"]);
   });
 
   test("completion workspace reflects saved data and only the signed-in owner", async () => {

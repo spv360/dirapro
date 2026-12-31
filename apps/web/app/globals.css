@@ -1577,6 +1577,111 @@ footer {
     transform 180ms ease;
 }
 
+.profile-share-trigger {
+  align-self: center;
+  min-height: 44px;
+  padding: 8px 18px;
+  border: 1px solid rgba(17, 19, 24, 0.22);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition:
+    color 180ms ease,
+    border-color 180ms ease;
+}
+
+.profile-share-trigger:hover,
+.profile-share-trigger[aria-expanded="true"] {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.profile-share-panel {
+  display: grid;
+  gap: 14px;
+  flex-basis: 100%;
+  min-width: 0;
+  max-width: 520px;
+  padding: 16px;
+  border: 1px solid rgba(17, 19, 24, 0.08);
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.85);
+}
+
+.profile-share-link {
+  display: flex;
+  gap: 8px;
+}
+
+.profile-share-link input {
+  flex: 1;
+  min-width: 0;
+  padding: 0 12px;
+  border: 1px solid rgba(17, 19, 24, 0.14);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.82rem;
+}
+
+.profile-share-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.profile-share-link button,
+.profile-share-options a,
+.profile-share-options button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid rgba(17, 19, 24, 0.1);
+  border-radius: 12px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+}
+
+.profile-share-link button {
+  width: auto;
+  white-space: nowrap;
+}
+
+.profile-share-link button:hover,
+.profile-share-options a:hover,
+.profile-share-options button:hover {
+  color: var(--accent);
+  border-color: rgba(49, 87, 213, 0.35);
+}
+
+.profile-share-status {
+  margin: 0;
+  color: var(--accent);
+  font-size: 0.82rem;
+}
+
+.profile-share-status:empty {
+  display: none;
+}
+
 .profile-text-link:hover {
   color: var(--accent);
   border-color: rgba(49, 87, 213, 0.45);

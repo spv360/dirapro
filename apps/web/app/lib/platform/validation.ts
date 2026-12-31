@@ -289,24 +289,38 @@ export function validateList<S extends ListSection>(section: S, raw: unknown): V
   return Object.keys(errors).length ? { ok: false, errors } : { ok: true, value: out as SectionItems[S] };
 }
 
-const hasExpertise = (agg: ProfileAggregate) => agg.expertise.length > 0 || Boolean(agg.profile.knownFor);
+/** The only place that decides whether a profile detail counts as filled in. */
+const completionCriteria = ({ profile: p, ...agg }: ProfileAggregate) => ({
+  name: Boolean(p.fullName),
+  location: Boolean(p.location),
+  photo: Boolean(p.profileImage),
+  headline: Boolean(p.headline),
+  biography: Boolean(p.biography),
+  expertise: agg.expertise.length > 0 || Boolean(p.knownFor),
+  experience: agg.experience.length > 0,
+  education: agg.education.length > 0,
+  recognition: agg.recognition.length > 0,
+  contributions: agg.contributions.length > 0,
+  knowledge: (agg.knowledge?.length ?? 0) + (agg.portfolio?.length ?? 0) > 0,
+  presence: agg.links.length > 0,
+});
 
 /** Completion of the core identity. Optional sections are reported in `missing` but never lower the percentage. */
 export function profileCompletion(agg: ProfileAggregate): { percent: number; missing: string[] } {
-  const p = agg.profile;
+  const c = completionCriteria(agg);
   const core: [string, number, boolean][] = [
-    ["Identity", 20, Boolean(p.fullName && p.location)],
-    ["Profile photograph", 10, Boolean(p.profileImage)],
-    ["Headline", 20, Boolean(p.headline)],
-    ["About", 25, Boolean(p.biography)],
-    ["Expertise", 25, hasExpertise(agg)],
+    ["Identity", 20, c.name && c.location],
+    ["Profile photograph", 10, c.photo],
+    ["Headline", 20, c.headline],
+    ["About", 25, c.biography],
+    ["Expertise", 25, c.expertise],
   ];
   const optional: [string, boolean][] = [
-    ["Experience", agg.experience.length > 0],
-    ["Education", agg.education.length > 0],
-    ["Recognition", agg.recognition.length > 0],
-    ["Contributions", agg.contributions.length > 0],
-    ["Public presence", agg.links.length > 0],
+    ["Experience", c.experience],
+    ["Education", c.education],
+    ["Recognition", c.recognition],
+    ["Contributions", c.contributions],
+    ["Public presence", c.presence],
   ];
   return {
     percent: core.reduce((sum, [, weight, done]) => sum + (done ? weight : 0), 0),
@@ -333,7 +347,7 @@ const list = (items: string[]) =>
 
 /** Per-area status of the saved profile, for the owner's completion workspace. */
 export function profileAreas(agg: ProfileAggregate, journey: { published: number; total: number }): ProfileArea[] {
-  const p = agg.profile;
+  const c = completionCriteria(agg);
 
   const core = (id: string, title: string, parts: [string, boolean, AreaTarget][], done: string): ProfileArea => {
     const missing = parts.filter(([, filled]) => !filled);
@@ -360,35 +374,39 @@ export function profileAreas(agg: ProfileAggregate, journey: { published: number
 
   return [
     core("identity", "Basic Identity", [
-      ["name", Boolean(p.fullName), "identity"],
-      ["location", Boolean(p.location), "identity"],
-      ["profile photograph", Boolean(p.profileImage), "identity"],
+      ["name", c.name, "identity"],
+      ["location", c.location, "identity"],
+      ["profile photograph", c.photo, "identity"],
     ], "Name, location and photograph are in place."),
     core("story", "Headline & Biography", [
-      ["professional headline", Boolean(p.headline), "identity"],
-      ["biography", Boolean(p.biography), "about"],
+      ["professional headline", c.headline, "identity"],
+      ["biography", c.biography, "about"],
     ], "Your headline and biography are saved."),
     core("expertise", "Expertise / Known For", [
-      ["areas of expertise or what you are known for", hasExpertise(agg), "expertise"],
+      ["areas of expertise or what you are known for", c.expertise, "expertise"],
     ], agg.expertise.length ? `${count(agg.expertise.length, "area")} of expertise.` : "What you are known for is saved."),
-    optional("experience", "Professional Experience", agg.experience.length > 0,
+    optional("experience", "Professional Experience", c.experience,
       `${count(agg.experience.length, "role")}.`, "Add the roles and appointments that define your career.", ["experience"]),
-    optional("education", "Education", agg.education.length > 0,
+    optional("education", "Education", c.education,
       `${count(agg.education.length, "qualification")}.`, "Add your qualifications and institutions.", ["education"]),
     optional("journey", "Professional Journey", journey.published > 0,
       `${count(journey.published, "public update")}.`,
       journey.total ? "Your updates are not public yet. Publish one to show it on your profile." : "Share a moment from your work: an update, photograph or milestone.",
       ["journey"]),
-    optional("recognition", "Recognition", agg.recognition.length > 0,
+    optional("recognition", "Recognition", c.recognition,
       `${count(agg.recognition.length, "recognition")}.`, "Add awards, certifications, appointments or honours.", ["recognition"]),
-    optional("contributions", "Contributions", agg.contributions.length > 0,
+    optional("contributions", "Contributions", c.contributions,
       `${count(agg.contributions.length, "contribution")}.`, "Add initiatives, research, ventures or works you have contributed.", ["contributions"]),
-    optional("knowledge", "Knowledge & Portfolio", knowledge + portfolio > 0,
+    optional("knowledge", "Knowledge & Portfolio", c.knowledge,
       `${count(knowledge, "knowledge entry", "knowledge entries")} and ${count(portfolio, "portfolio item")}.`,
       "Add articles, talks, research or selected work.", ["knowledge", "portfolio"]),
-    optional("presence", "Public Presence", agg.links.length > 0,
+    optional("presence", "Public Presence", c.presence,
       `${count(agg.links.length, "official link")}.`, "Link your official websites and professional profiles.", ["presence"]),
   ];
 }
 
-export const canPublish = (agg: ProfileAggregate) => Boolean(agg.profile.fullName && agg.profile.headline);
+export const canPublish = ({ profile }: { profile: Pick<ProfileAggregate["profile"], "fullName" | "headline"> }) =>
+  Boolean(profile.fullName && profile.headline);
+
+export const PUBLISHED_INCOMPLETE_MESSAGE =
+  "A published profile needs a name and headline. Add the missing detail, or unpublish your profile first.";

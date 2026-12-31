@@ -7,8 +7,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test tests/publishing.test.ts tests/accounts.test.ts tests/auth.supabase.test.ts tests/auth.confirmation.test.ts tests/auth.recovery.test.ts tests/profiles.supabase.test.ts tests/media.supabase.test.ts tests/journey.supabase.test.ts tests/upload-media.test.ts tests/signed-upload.test.ts",
-    "test:integration": "node --test --test-concurrency=1 tests/api-guard.integration.test.ts tests/accounts.integration.test.ts tests/security.integration.test.ts"
+    "test": "node --test tests/publishing.test.ts tests/share.test.ts tests/accounts.test.ts tests/auth.supabase.test.ts tests/auth.confirmation.test.ts tests/auth.recovery.test.ts tests/profiles.supabase.test.ts tests/media.supabase.test.ts tests/media-cleanup.supabase.test.ts tests/journey.supabase.test.ts tests/upload-media.test.ts tests/signed-upload.test.ts",
+    "test:integration": "node --test --test-concurrency=1 tests/api-guard.integration.test.ts tests/accounts.integration.test.ts tests/security.integration.test.ts",
+    "test:db": "node --test tests/media-cleanup.db.test.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

@@ -12,8 +12,8 @@ export default function ProfileIdentityMeta({
   return (
     <div className="profile-identity-meta">
       <p className="profile-location">{location}</p>
-      <p className="profile-summary">{shortSummary}</p>
-      <p className="profile-biography-preview">{biographyPreview}</p>
+      {shortSummary ? <p className="profile-summary">{shortSummary}</p> : null}
+      {biographyPreview ? <p className="profile-biography-preview">{biographyPreview}</p> : null}
     </div>
   );
 }

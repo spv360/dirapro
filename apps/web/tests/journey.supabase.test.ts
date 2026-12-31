@@ -179,6 +179,15 @@ describe("Supabase Journey repository (mocked RLS)", () => {
     assert.equal(await repo.findByMediaFile(file), null);
   });
 
+  test("asks for a new upload when cleanup has claimed the attachment", async () => {
+    const { client, repo } = setup();
+    const file = `${randomUUID()}.png`;
+    await repo.saveUpload(alice, file, png, "image/png");
+    client.rpc = async () => ({ data: null, error: { code: "DM001", message: "Image not found." } });
+    const media = { kind: "image" as const, file, mimeType: "image/png", size: png.length };
+    await assert.rejects(repo.createItem(alice, input({ media })), /Upload it again/);
+  });
+
   test("rejects foreign or missing uploads and removes Current Moment references", async () => {
     const { client, repo } = setup();
     const file = `${randomUUID()}.png`;

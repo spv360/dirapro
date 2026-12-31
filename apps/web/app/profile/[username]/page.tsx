@@ -8,6 +8,7 @@ import { isProfileOwner } from "../../lib/owner-auth";
 import { profiles } from "../../lib/platform";
 import { currentUser } from "../../lib/platform/session";
 import { toDiraProfile } from "../../lib/platform/to-profile";
+import { profileMetadata, publicProfileUrl } from "../../lib/share";
 
 type ProfilePageProps = {
   params: Promise<{
@@ -17,10 +18,11 @@ type ProfilePageProps = {
 
 export async function generateMetadata({ params }: ProfilePageProps): Promise<Metadata> {
   const { username } = await params;
-  if (username === demoProfile.username) return {};
+  if (username === demoProfile.username) return profileMetadata(demoProfile.username, demoProfile.identity);
+  // Always looked up as an anonymous visitor, so drafts never leak into metadata.
   const agg = await profiles.getByUsernameForViewer(username, null);
-  if (!agg) return { robots: { index: false } };
-  return { title: `${agg.profile.fullName} · DiraPro`, description: agg.profile.headline || undefined };
+  if (!agg || agg.profile.status !== "published") return { robots: { index: false } };
+  return profileMetadata(agg.profile.username, toDiraProfile(agg).identity);
 }
 
 export default async function ProfilePage({
@@ -37,6 +39,7 @@ export default async function ProfilePage({
           journeyItems={journeyItems}
           isOwner={await isProfileOwner(demoProfile.username)}
           manageHref={`/profile/${demoProfile.username}/share`}
+          shareUrl={publicProfileUrl(demoProfile.username)}
           currentMoment={withJourneyMoments(demoProfile.currentMoment, journeyItems)}
         />
       </main>
@@ -65,6 +68,7 @@ export default async function ProfilePage({
         journeyItems={journeyItems}
         isOwner={isOwner}
         manageHref={isOwner ? `/profile/${username}/share` : "/login"}
+        shareUrl={isDraft ? undefined : publicProfileUrl(agg.profile.username)}
         currentMoment={withJourneyMoments(profile.currentMoment, journeyItems)}
       />
     </main>

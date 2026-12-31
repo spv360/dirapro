@@ -2,14 +2,16 @@ import Image from "next/image";
 import Link from "next/link";
 import type { DiraProfile } from "../../data/profile";
 import ProfileIdentityMeta from "./ProfileIdentityMeta";
+import ProfileShare from "./ProfileShare";
 
 type ProfileHeroProps = {
   profile: DiraProfile;
+  /** Canonical public URL; omitted when the profile cannot be shared. */
+  shareUrl?: string;
 };
 
-export default function ProfileHero({ profile }: ProfileHeroProps) {
+export default function ProfileHero({ profile, shareUrl }: ProfileHeroProps) {
   const featuredLinks = profile.publicPresence.filter((link) => link.featured);
-  const featuredExpertise = profile.expertise.filter((item) => item.featured);
   const heroSignals = profile.evidence.slice(0, 4);
   const connectUrl =
     profile.publicPresence.find((link) => link.platform === "LinkedIn")?.url ??
@@ -38,6 +40,10 @@ export default function ProfileHero({ profile }: ProfileHeroProps) {
           <Link href="#public-presence" className="profile-text-link">
             View official presence
           </Link>
+
+          {shareUrl ? (
+            <ProfileShare url={shareUrl} name={profile.identity.name} headline={profile.identity.headline} />
+          ) : null}
         </div>
 
         <ul className="profile-hero-signals" aria-label="Key credibility signals">
@@ -94,13 +100,15 @@ export default function ProfileHero({ profile }: ProfileHeroProps) {
         </div>
 
         <div className="profile-panel-body">
-          <p className="profile-panel-kicker">Known for</p>
+          {profile.identity.knownFor ? (
+            <>
+              <p className="profile-panel-kicker">Known for</p>
 
-          <ul className="profile-panel-list">
-            {featuredExpertise.map((item) => (
-              <li key={item.id}>{item.name}</li>
-            ))}
-          </ul>
+              <ul className="profile-panel-list">
+                <li>{profile.identity.knownFor}</li>
+              </ul>
+            </>
+          ) : null}
 
           <p className="profile-panel-note">
             Structured around expertise, appointments, contributions, public

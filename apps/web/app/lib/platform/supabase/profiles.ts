@@ -11,7 +11,13 @@ import {
   type SectionItems,
 } from "../types.ts";
 import type { AuthResult, ProfileRepository } from "../ports.ts";
-import { canPublish, isProfileMediaFile, isUuid, PROFILE_IMAGE_RULES } from "../validation.ts";
+import {
+  canPublish,
+  isProfileMediaFile,
+  isUuid,
+  PROFILE_IMAGE_RULES,
+  PUBLISHED_INCOMPLETE_MESSAGE,
+} from "../validation.ts";
 import type { SupabaseServerClient } from "./server.ts";
 import { matchesSignature } from "../../media-signature.ts";
 
@@ -128,15 +134,25 @@ async function listProfileMedia(
   const uniquePaths = [...new Set(paths.filter(Boolean))];
   if (!uniquePaths.length) return new Map();
 
-  const { data, error } = await client.storage.from("dira-media").list(`profile/${profileId}`, { limit: 1000 });
-  throwOnError(error, "profile media lookup");
-  const files = rows(data, "profile media");
+  const pageSize = 1000;
+  const files: Row[] = [];
+  let page: Row[];
+  do {
+    const { data, error } = await client.storage
+      .from("dira-media")
+      .list(`profile/${profileId}`, { limit: pageSize, offset: files.length });
+    throwOnError(error, "profile media lookup");
+    page = rows(data, "profile media");
+    files.push(...page);
+  } while (page.length === pageSize);
+
   const result = new Map<string, MediaRef>();
   for (const storagePath of uniquePaths) {
     const prefix = `profile/${profileId}/`;
     const fileName = storagePath.startsWith(prefix) ? storagePath.slice(prefix.length) : "";
     const file = files.find((candidate) => text(candidate.name) === fileName);
-    if (!file) throw new Error(`Referenced profile media object is missing: ${storagePath}`);
+    // A deleted object is left out so callers render their no-image fallback.
+    if (!file) continue;
     result.set(storagePath, mediaFromStorage(profileId, storagePath, file));
   }
   return result;
@@ -341,6 +357,8 @@ async function ownerProfile(client: SupabaseServerClient): Promise<Row | null> {
 
 function resultError(error: DbError, publication = false): AuthResult<never> | null {
   if (error.code === "23505") return bad("USERNAME_TAKEN", "This username is already taken.");
+  // Raised by the database when the image was already claimed for cleanup.
+  if (error.code === "DM001") return bad("INVALID_MEDIA", "Image not found.");
   if (error.code === "42501" || error.code === "PGRST116") return bad("NOT_FOUND", "Profile not found.");
   if (publication && error.code === "23514") return bad("INCOMPLETE", "Add your name and headline before publishing.");
   if (["22023", "23514", "23502", "22P02"].includes(error.code ?? "")) {
@@ -418,7 +436,8 @@ export function createSupabaseProfileRepository(
         throw error;
       }
 
-      const { data, error } = await client
+      const publishable = canPublish({ profile: input });
+      let update = client
         .from("profiles")
         .update({
           full_name: input.fullName,
@@ -428,15 +447,18 @@ export function createSupabaseProfileRepository(
           profile_image_path: profileImagePath,
           cover_image_path: coverImagePath,
         })
-        .eq("id", profileId)
-        .select(PROFILE_OWNER_COLUMNS)
-        .maybeSingle();
+        .eq("id", profileId);
+      // Filtering in the update itself keeps a concurrent publish from slipping past this rule.
+      if (!publishable) update = update.eq("status", "draft");
+      const { data, error } = await update.select(PROFILE_OWNER_COLUMNS).maybeSingle();
       if (error) {
         const mapped = resultError(error);
         if (mapped) return mapped;
         throwOnError(error, "identity update");
       }
-      if (!data) return bad("NOT_FOUND", "Profile not found.");
+      if (!data) {
+        return publishable ? bad("NOT_FOUND", "Profile not found.") : bad("INCOMPLETE", PUBLISHED_INCOMPLETE_MESSAGE);
+      }
       return { ok: true, value: await aggregateFromRow(client, row(data, "profile"), ownerId) };
     },
 

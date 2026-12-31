@@ -25,6 +25,7 @@ type Field = {
 
 type ListConfig = {
   noun: string;
+  guide?: string;
   fields: Field[];
   blank: () => Record<string, unknown>;
   title: (row: Row) => string;
@@ -36,6 +37,7 @@ const label = (v: string) => (v === v.toLowerCase() ? v.charAt(0).toUpperCase() 
 export const LIST_CONFIG: Record<ListSection, ListConfig> = {
   expertise: {
     noun: "expertise",
+    guide: "Skills, capabilities and specializations, one per entry, such as “Interventional cardiology” or “Health policy”. Your one-line positioning goes under “What are you known for?” in About.",
     fields: [
       { key: "name", label: "Name", half: true },
       { key: "category", label: "Type", type: "select", options: EXPERTISE_CATEGORIES, half: true },
@@ -45,6 +47,7 @@ export const LIST_CONFIG: Record<ListSection, ListConfig> = {
   },
   experience: {
     noun: "role",
+    guide: "Roles you hold or have held, and what you were responsible for. Where you want to go next belongs under “Career focus” in About.",
     fields: [
       { key: "title", label: "Job title", half: true },
       { key: "organization", label: "Organization", half: true },
@@ -73,6 +76,7 @@ export const LIST_CONFIG: Record<ListSection, ListConfig> = {
   },
   recognition: {
     noun: "recognition",
+    guide: "Validation from others: awards, honours, certifications and appointments. The work you did belongs in Contributions.",
     fields: [
       { key: "title", label: "Title", half: true },
       { key: "kind", label: "Type", type: "select", options: RECOGNITION_KINDS, half: true },
@@ -86,6 +90,7 @@ export const LIST_CONFIG: Record<ListSection, ListConfig> = {
   },
   contributions: {
     noun: "contribution",
+    guide: "Initiatives and outcomes you created, delivered or helped shape, such as a screening program or a policy reform. To show the artifact itself, use Media & Portfolio.",
     fields: [
       { key: "title", label: "Title", half: true },
       { key: "type", label: "Type", type: "select", options: CONTRIBUTION_TYPES, half: true },
@@ -98,6 +103,7 @@ export const LIST_CONFIG: Record<ListSection, ListConfig> = {
   },
   knowledge: {
     noun: "knowledge entry",
+    guide: "Ideas and insights you authored: articles, research, talks and thought leadership. Projects, products and case studies belong in Media & Portfolio.",
     fields: [
       { key: "title", label: "Title" },
       { key: "description", label: "Description", type: "textarea" },
@@ -109,6 +115,7 @@ export const LIST_CONFIG: Record<ListSection, ListConfig> = {
   },
   portfolio: {
     noun: "portfolio item",
+    guide: "Concrete artifacts that show your work: projects, products, presentations and case studies. Articles and written ideas belong in Knowledge.",
     fields: [
       { key: "title", label: "Title" },
       { key: "description", label: "Description", type: "textarea" },
@@ -226,8 +233,8 @@ function AboutEditor(props: EditorProps) {
       void save({ biography, knownFor, careerFocus, interests: interests.split(",").map((s) => s.trim()).filter(Boolean) });
     }}>
       <TextField id="biography" label="Biography" textarea rows={7} value={biography} onChange={setBiography} error={errors.biography} hint={`${biography.length}/4000`} />
-      <TextField id="knownFor" label="What are you known for?" value={knownFor} onChange={setKnownFor} error={errors.knownFor} />
-      <TextField id="careerFocus" label="Career focus" value={careerFocus} onChange={setCareerFocus} error={errors.careerFocus} />
+      <TextField id="knownFor" label="What are you known for?" value={knownFor} onChange={setKnownFor} error={errors.knownFor} hint="One concise line on what you are, or want to be, recognized for, such as “Making heart care understandable”. List skills in Expertise." />
+      <TextField id="careerFocus" label="Career focus" value={careerFocus} onChange={setCareerFocus} error={errors.careerFocus} hint="Where you are heading and what you want to explore next. Past and current roles go in Experience." />
       <TextField id="interests" label="Professional interests" value={interests} onChange={setInterests} error={errors.interests} hint="Separate with commas." />
       <Footer busy={busy} message={message} label={props.submitLabel ?? "Save"} secondary={props.secondary} />
     </form>
@@ -262,6 +269,7 @@ function ListEditor(props: EditorProps & { section: ListSection }) {
         return rest;
       }));
     }}>
+      {config.guide ? <p className="acct-hint">{config.guide}</p> : null}
       {rows.length === 0 ? <p className="acct-empty">Nothing added yet. This section stays hidden on your profile until you add something.</p> : null}
 
       <ol className="acct-rows">

@@ -263,6 +263,7 @@ export default function JourneyStudio({
         <div>
           <p className="section-eyebrow">PROFESSIONAL JOURNEY</p>
           <h1>Share what you&apos;re working on.</h1>
+          <p className="journey-hint">A dated record of activities, milestones and events. Keep lasting awards and honours under Recognition.</p>
         </div>
         <div className="journey-studio__session">
           <Link href={`/profile/${username}#journey`}>View public journey ↗</Link>
@@ -403,7 +404,7 @@ export default function JourneyStudio({
                 />
                 Feature as Current Moment
               </label>
-              <small>Current Moment needs an image.</small>
+              <small>Current Moment highlights this Journey update; don&apos;t post it twice. It needs an image.</small>
               {errors.currentMoment ? <span className="journey-error">{errors.currentMoment}</span> : null}
             </div>
           </div>

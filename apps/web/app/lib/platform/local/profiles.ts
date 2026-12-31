@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { canPublish, validateUsername } from "../validation";
+import { canPublish, PUBLISHED_INCOMPLETE_MESSAGE, validateUsername } from "../validation";
 import type { Db } from "./store";
 import { readDb, transact } from "./store";
 import type { MediaRef, ProfileAggregate } from "../types";
@@ -41,6 +41,9 @@ export const localProfiles: ProfileRepository = {
     return transact<AuthResult<ProfileAggregate>>((db) => {
       const agg = find(db, ownerId);
       if (!agg) return { result: bad("NOT_FOUND", "Profile not found."), save: false };
+      if (agg.profile.status === "published" && !canPublish({ profile: input })) {
+        return { result: bad("INCOMPLETE", PUBLISHED_INCOMPLETE_MESSAGE), save: false };
+      }
       if (validateUsername(input.username) && input.username !== agg.profile.username) {
         return { result: bad("INVALID_USERNAME", "This username is not allowed."), save: false };
       }

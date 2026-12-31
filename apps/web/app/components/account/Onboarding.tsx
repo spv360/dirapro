@@ -13,11 +13,11 @@ type Step = { id: EditorSection | "preview"; title: string; blurb: string; optio
 export const STEPS: Step[] = [
   { id: "identity", title: "Identity", blurb: "Who you are, and how people will find you." },
   { id: "about", title: "About", blurb: "Your story in your own words." },
-  { id: "expertise", title: "Expertise", blurb: "Areas, skills and domains you're known for." },
+  { id: "expertise", title: "Expertise", blurb: "Areas, skills and specializations." },
   { id: "experience", title: "Experience", blurb: "Roles and appointments.", optional: true },
   { id: "education", title: "Education", blurb: "Qualifications and institutions.", optional: true },
   { id: "recognition", title: "Recognition", blurb: "Certifications, awards and honours.", optional: true },
-  { id: "contributions", title: "Contributions", blurb: "Projects, publications and work you're proud of.", optional: true },
+  { id: "contributions", title: "Contributions", blurb: "Initiatives and outcomes you're proud of.", optional: true },
   { id: "presence", title: "Public presence", blurb: "Official places people can find you.", optional: true },
   { id: "preview", title: "Preview & publish", blurb: "Review your profile, then publish when you're ready." },
 ];

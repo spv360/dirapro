@@ -10,7 +10,7 @@ export default function ExpertiseSection({ items }: ExpertiseSectionProps) {
     <section className="profile-section profile-expertise" id="expertise">
       <SectionIntro
         eyebrow="AREAS OF EXPERTISE"
-        title="What this professional is known for."
+        title="Areas of Expertise"
         description="Expertise in Dira is more than a list of skills. It should indicate the domains, judgment, and professional capability that shape a person’s work."
         align="split"
       />

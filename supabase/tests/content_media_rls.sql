@@ -106,4 +106,69 @@ do $$ begin
  then raise exception 'Media/reference removal failed'; end if;
 end $$;
 delete from public.journey_items where id = :'journey_id';
+
+-- Published identity integrity, exercised through direct owner updates.
+-- Draft writes are read back so an update that silently matches no row fails.
+do $$
+declare
+  target uuid := current_setting('test.alice_profile')::uuid;
+  -- Every character removed by JavaScript String.prototype.trim().
+  codes integer[] := array[9, 10, 11, 12, 13, 32, 160, 5760, 8192, 8193, 8194, 8195, 8196, 8197, 8198, 8199,
+    8200, 8201, 8202, 8232, 8233, 8239, 8287, 12288, 65279];
+  blanks text[];
+  blank text;
+  padded text := chr(160) || 'Cardiologist' || chr(65279);
+begin
+  blanks := array['', '   ', E'\t\n'] || array(select chr(code) from unnest(codes) as code);
+
+  foreach blank in array blanks loop
+    update public.profiles set headline = blank where id = target;
+    if not exists (select 1 from public.profiles where id = target and status = 'draft' and headline = blank)
+    then raise exception 'Draft headline was not saved'; end if;
+    begin
+      perform public.set_profile_published(target, true);
+      raise exception 'Published with a blank headline';
+    exception when check_violation then null;
+    end;
+  end loop;
+
+  update public.profiles set headline = 'Physician' where id = target;
+  -- Empty and space-only names are rejected even for drafts by the original column check.
+  foreach blank in array array(select chr(code) from unnest(codes) as code where code <> 32) loop
+    update public.profiles set full_name = blank where id = target;
+    if not exists (select 1 from public.profiles where id = target and status = 'draft' and full_name = blank)
+    then raise exception 'Draft name was not saved'; end if;
+    begin
+      perform public.set_profile_published(target, true);
+      raise exception 'Published with a blank name';
+    exception when check_violation then null;
+    end;
+  end loop;
+
+  update public.profiles set full_name = 'Dr Alice', headline = padded where id = target;
+  perform public.set_profile_published(target, true);
+  if not exists (select 1 from public.profiles where id = target and status = 'published' and headline = padded)
+  then raise exception 'A valid profile was not published'; end if;
+
+  foreach blank in array blanks loop
+    begin
+      update public.profiles set headline = blank where id = target;
+      raise exception 'Published profile accepted a blank headline';
+    exception when check_violation then null;
+    end;
+    begin
+      update public.profiles set full_name = blank where id = target;
+      raise exception 'Published profile accepted a blank name';
+    exception when check_violation then null;
+    end;
+  end loop;
+  if not exists (select 1 from public.profiles where id = target and full_name = 'Dr Alice' and headline = padded)
+  then raise exception 'Rejected update changed the profile'; end if;
+
+  perform public.set_profile_published(target, false);
+  update public.profiles set full_name = chr(160), headline = '' where id = target;
+  if not exists (select 1 from public.profiles
+                  where id = target and status = 'draft' and full_name = chr(160) and headline = '')
+  then raise exception 'Unpublished draft was not saved'; end if;
+end $$;
 rollback;

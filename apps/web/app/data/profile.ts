@@ -9,6 +9,7 @@ export type ProfileIdentity = {
   name: string;
   headline: string;
   location: string;
+  knownFor: string;
   shortSummary: string;
   biographyPreview: string;
   biography: string;
@@ -188,6 +189,7 @@ export const demoProfile: DiraProfile = {
     name: "Alex Morgan",
     headline: "Professional identity strategist and AI infrastructure leader",
     location: "New York, United States",
+    knownFor: "Building reliable digital institutions with human accountability.",
     shortSummary:
       "Bringing together infrastructure, institutional leadership, and public knowledge to help organizations build reliable digital systems with human accountability.",
     biographyPreview:

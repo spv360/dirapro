@@ -48,7 +48,9 @@ export async function PATCH(request: Request) {
 
   if (!result.ok) {
     const status = result.code === "USERNAME_TAKEN" ? 409 : result.code === "NOT_FOUND" ? 404 : 422;
-    const errors = result.code === "USERNAME_TAKEN" || result.code === "INVALID_USERNAME" ? { username: result.message } : undefined;
+    const errors = result.code === "USERNAME_TAKEN" || result.code === "INVALID_USERNAME" ? { username: result.message }
+      : result.code === "INCOMPLETE" ? { headline: result.message }
+      : undefined;
     return Response.json({ code: result.code, error: result.message, errors }, { status });
   }
   return Response.json({ profile: view(result.value) });

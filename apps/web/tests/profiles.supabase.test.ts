@@ -145,14 +145,18 @@ class FakeClient {
       error: null,
     }),
   };
+  listError: Result["error"] = null;
   readonly storage = {
     from: () => ({
-      list: async (folder: string) => ({
-        data: [...this.mediaFiles.entries()]
-          .filter(([path]) => path.startsWith(`${folder}/`))
-          .map(([path, file]) => ({ name: path.slice(folder.length + 1), metadata: { mimetype: file.mimeType, size: file.bytes.length } })),
-        error: null,
-      }),
+      list: async (folder: string, { limit = 100, offset = 0 } = {}) => this.listError
+        ? { data: null, error: this.listError }
+        : {
+          data: [...this.mediaFiles.entries()]
+            .filter(([path]) => path.startsWith(`${folder}/`))
+            .slice(offset, offset + limit)
+            .map(([path, file]) => ({ name: path.slice(folder.length + 1), metadata: { mimetype: file.mimeType, size: file.bytes.length } })),
+          error: null,
+        },
       download: async (path: string) => {
         const file = this.mediaFiles.get(path);
         return file
@@ -294,6 +298,16 @@ describe("Supabase profile repository", () => {
     assert.equal(updated.ok, true);
     if (!updated.ok) return;
     assert.equal(updated.value.profile.fullName, "Dr Updated User");
+  });
+
+  test("reports an image claimed by cleanup as missing", async () => {
+    const client = new FakeClient("owner-1", [profile("11111111-1111-4111-8111-111111111111", "owner-1", "test-user")]);
+    const rpc = client.rpc.bind(client);
+    client.rpc = async (name, args) => name === "replace_profile_section"
+      ? { data: null, error: { code: "DM001", message: "Image not found." } }
+      : rpc(name, args);
+    const result = await repository(client).replaceSection("owner-1", "presence", []);
+    assert.equal(result.ok === false && result.code, "INVALID_MEDIA");
   });
 
   test("replaces expertise, knowledge and portfolio atomically through the owner-checked RPC", async () => {
@@ -456,6 +470,80 @@ describe("Supabase profile repository", () => {
     const valid = await profiles.updateIdentity("owner-1", input);
     assert.equal(valid.ok, true);
     if (valid.ok) assert.deepEqual(valid.value.profile.profileImage, ref);
+  });
+
+  test("loads a profile with null media for missing objects and keeps the database references", async () => {
+    const profileId = "22222222-2222-4222-8222-222222222222";
+    const present = "44444444-4444-4444-8444-444444444444.png";
+    const missing = "55555555-5555-4555-8555-555555555555.png";
+    const row = {
+      ...profile(profileId, "owner-1", "public-user", "published"),
+      profile_image_path: `profile/${profileId}/${missing}`,
+      cover_image_path: `profile/${profileId}/${present}`,
+    };
+    const client = new FakeClient(null, [row]);
+    client.tables.contributions = [present, missing].map((file, index) => ({
+      id: randomUUID(), profile_id: profileId, sort_order: index, title: "Work", type: "project",
+      description: "", url: "", media_path: `profile/${profileId}/${file}`,
+    }));
+    client.mediaFiles.set(`profile/${profileId}/${present}`, { bytes: Buffer.alloc(8, 1), mimeType: "image/png" });
+
+    const loaded = await repository(client).getByUsernameForViewer("public-user", null);
+
+    const ref = { file: present, mimeType: "image/png", size: 8 };
+    assert.equal(loaded?.profile.profileImage, null);
+    assert.deepEqual(loaded?.profile.coverImage, ref);
+    assert.deepEqual(loaded?.contributions.map((item) => item.media), [ref, null]);
+    assert.equal(row.profile_image_path, `profile/${profileId}/${missing}`);
+  });
+
+  test("finds media beyond the first page of the storage listing", async () => {
+    const profileId = "22222222-2222-4222-8222-222222222222";
+    const file = "44444444-4444-4444-8444-444444444444.png";
+    const client = new FakeClient(null, [{
+      ...profile(profileId, "owner-1", "public-user", "published"),
+      profile_image_path: `profile/${profileId}/${file}`,
+    }]);
+    const stored = { bytes: Buffer.alloc(8, 1), mimeType: "image/png" };
+    for (let i = 0; i < 1000; i += 1) client.mediaFiles.set(`profile/${profileId}/${i}.png`, stored);
+    client.mediaFiles.set(`profile/${profileId}/${file}`, stored);
+
+    const loaded = await repository(client).getByUsernameForViewer("public-user", null);
+
+    assert.equal(loaded?.profile.profileImage?.file, file);
+  });
+
+  test("surfaces storage listing errors instead of treating media as missing", async () => {
+    const profileId = "22222222-2222-4222-8222-222222222222";
+    const client = new FakeClient(null, [{
+      ...profile(profileId, "owner-1", "public-user", "published"),
+      profile_image_path: `profile/${profileId}/44444444-4444-4444-8444-444444444444.png`,
+    }]);
+    client.listError = { message: "permission denied" };
+
+    await assert.rejects(repository(client).getByUsernameForViewer("public-user", null), /permission denied/);
+  });
+
+  test("only a draft profile may have its headline cleared", async () => {
+    const profileId = "11111111-1111-4111-8111-111111111111";
+    const input = {
+      fullName: "Dr Test User", headline: "Professor", username: "test-user",
+      location: "", profileImage: null, coverImage: null,
+    };
+
+    const publishedClient = new FakeClient("owner-1", [profile(profileId, "owner-1", "test-user", "published")]);
+    const published = repository(publishedClient);
+    assert.equal((await published.updateIdentity("owner-1", input)).ok, true);
+    const rejected = await published.updateIdentity("owner-1", { ...input, headline: "", location: "Delhi" });
+    assert.equal(rejected.ok, false);
+    if (!rejected.ok) assert.equal(rejected.code, "INCOMPLETE");
+    assert.equal(publishedClient.tables.profiles[0]?.headline, "Professor");
+    assert.equal(publishedClient.tables.profiles[0]?.location, "");
+
+    const draft = repository(new FakeClient("owner-1", [profile(profileId, "owner-1", "test-user")]));
+    const cleared = await draft.updateIdentity("owner-1", { ...input, headline: "" });
+    assert.equal(cleared.ok, true);
+    if (cleared.ok) assert.equal(cleared.value.profile.headline, "");
   });
 
   test("public lookup returns published data but omits ownership for anonymous viewers", async () => {
