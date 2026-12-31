@@ -5373,7 +5373,7 @@ footer {
     font-size: 1.95rem;
   }
 
-  /* Journey: a timeline */
+  /* Journey: media-led stories */
   #journey .profile-journey__heading {
     gap: 16px;
     margin-bottom: 36px;
@@ -5385,25 +5385,53 @@ footer {
     background: none;
   }
 
-  #journey .journey-entry__media {
-    overflow: hidden;
-    border-radius: 14px;
-  }
-
   #journey .journey-entry--featured {
     min-height: 0;
-    margin-bottom: 36px;
+    margin: 0;
+  }
+
+  /* Edge-to-edge media: cancels the 16px page gutter */
+  #journey .journey-entry__media {
+    width: calc(100% + 32px);
+    min-height: 0;
+    margin: 0 -16px;
+    background: #11161d;
   }
 
   #journey .journey-entry--featured .journey-entry__media {
     min-height: 0;
-    aspect-ratio: 4 / 3;
+    aspect-ratio: 5 / 4;
+  }
+
+  #journey .profile-journey__list .journey-entry__media {
+    min-height: 0;
+    aspect-ratio: 3 / 2;
+  }
+
+  #journey .journey-entry__image {
+    object-position: center 35%;
+  }
+
+  /* Video keeps its own proportions so nothing, controls included, is cropped */
+  #journey .journey-entry .journey-entry__media:has(video) {
+    aspect-ratio: auto;
+  }
+
+  #journey .journey-entry__video {
+    height: auto;
+    max-height: 70svh;
+    aspect-ratio: auto 16 / 9;
+    object-fit: contain;
   }
 
   #journey .journey-entry__body {
     gap: 12px;
-    padding: 18px 0 0;
-    overflow-wrap: break-word;
+    padding: 0;
+    overflow-wrap: anywhere;
+  }
+
+  #journey .journey-entry__media + .journey-entry__body {
+    padding-top: 20px;
   }
 
   #journey .journey-entry__meta {
@@ -5427,43 +5455,32 @@ footer {
   }
 
   #journey .profile-journey__list {
-    margin-left: 4px;
     border-top: 0;
-    border-left: 1px solid rgba(17, 19, 24, 0.16);
   }
 
   #journey .profile-journey__list .journey-entry--entry {
-    position: relative;
-    padding: 0 0 36px 20px;
+    padding: 0;
     border: 0;
   }
 
-  #journey .profile-journey__list .journey-entry--entry:last-child {
-    padding-bottom: 0;
-  }
-
-  #journey .profile-journey__list .journey-entry--entry::before {
-    content: "";
-    position: absolute;
-    top: 2px;
-    left: -5px;
-    width: 9px;
-    height: 9px;
-    border-radius: 50%;
-    background: var(--accent);
-  }
-
-  #journey .profile-journey__list .journey-entry__media {
-    min-height: 0;
-    margin-bottom: 16px;
+  /* One story per chapter beat: air, hairline, air */
+  #journey .journey-entry--featured + .profile-journey__list,
+  #journey .profile-journey__list .journey-entry--entry + .journey-entry--entry {
+    margin-top: 44px;
+    padding-top: 44px;
+    border-top: 1px solid rgba(17, 19, 24, 0.12);
   }
 
   #journey .profile-journey__list .journey-entry__body {
     padding: 0;
   }
 
+  #journey .profile-journey__list .journey-entry__media + .journey-entry__body {
+    padding-top: 20px;
+  }
+
   #journey .profile-journey__list h4 {
-    font-size: 1.45rem;
+    font-size: 1.55rem;
   }
 
   #journey .public-moment-card__link {

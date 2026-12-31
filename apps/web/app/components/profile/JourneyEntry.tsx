@@ -29,13 +29,18 @@ export function JourneyMediaView({
   if (media.kind === "video") {
     return (
       <video
+        // Changing <source> children alone does not reload a video.
+        key={media.src}
         className="journey-entry__video"
-        src={media.src}
         controls
         playsInline
         preload="metadata"
         aria-label={media.alt || `${title} video`}
-      />
+      >
+        {/* No poster is stored, so mobile requests the first frame (Safari otherwise shows a blank box). */}
+        {media.src.startsWith("/") ? <source src={`${media.src}#t=0.001`} media="(max-width: 640px)" /> : null}
+        <source src={media.src} />
+      </video>
     );
   }
 
