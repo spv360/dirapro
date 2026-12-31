@@ -5194,3 +5194,95 @@ footer {
     animation: hero-enter 900ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
   }
 }
+
+.profile-section-nav {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  /* Keeps anchored and keyboard-focused content clear of the sticky bar */
+  html:has(.profile-section-nav) {
+    scroll-padding-top: 46px;
+  }
+
+  .profile-section-nav {
+    display: block;
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    background: rgba(17, 19, 24, 0.9);
+    backdrop-filter: blur(14px);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  }
+
+  .profile-section-nav ul {
+    position: relative;
+    display: flex;
+    margin: 0;
+    padding: 0 6px;
+    list-style: none;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-behavior: smooth;
+    scrollbar-width: none;
+  }
+
+  .profile-section-nav ul::-webkit-scrollbar {
+    display: none;
+  }
+
+  .profile-section-nav li {
+    flex: none;
+  }
+
+  .profile-section-nav li + li a::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 17px;
+    bottom: 17px;
+    width: 1px;
+    background: rgba(255, 255, 255, 0.18);
+  }
+
+  .profile-section-nav a {
+    position: relative;
+    display: flex;
+    align-items: center;
+    height: 45px;
+    padding: 0 12px;
+    color: rgba(255, 255, 255, 0.62);
+    font-size: 0.64rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    transition: color 180ms ease;
+  }
+
+  .profile-section-nav a[aria-current="location"] {
+    color: #fff;
+  }
+
+  .profile-section-nav a[aria-current="location"]::after {
+    content: "";
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: 7px;
+    height: 1px;
+    background: #8ea6f4;
+  }
+
+  .profile-section-nav a:focus-visible {
+    outline: 2px solid #8ea6f4;
+    outline-offset: -4px;
+    border-radius: 8px;
+  }
+}
+
+@media (max-width: 640px) and (prefers-reduced-motion: reduce) {
+  .profile-section-nav ul {
+    scroll-behavior: auto;
+  }
+}

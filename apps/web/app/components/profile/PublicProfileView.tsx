@@ -14,6 +14,7 @@ import PortfolioSection from "./PortfolioSection";
 import ProfessionalJourney from "./ProfessionalJourney";
 import ProfileClosingSection from "./ProfileClosingSection";
 import ProfileHero from "./ProfileHero";
+import ProfileSectionNav from "./ProfileSectionNav";
 import PublicMomentsSection from "./PublicMomentsSection";
 import PublicPresenceSection from "./PublicPresenceSection";
 
@@ -39,6 +40,15 @@ export default function PublicProfileView({
 }: PublicProfileViewProps) {
   const hasMoments = currentMoment.moments.length > 0;
   const hasWorld = profile.publicMoments.length + profile.media.length > 0;
+  const hasJourney = !hideJourney && (journeyItems.length > 0 || isOwner);
+  const navSections = [
+    { id: "identity", label: "Identity", shown: true },
+    { id: "expertise", label: "Expertise", shown: profile.expertise.length > 0 },
+    { id: "journey", label: "Professional Journey", shown: hasJourney },
+    { id: "achievements", label: "Recognition", shown: profile.achievements.length > 0 },
+    { id: "contributions", label: "Contributions", shown: profile.contributions.length > 0 },
+    { id: "public-presence", label: "Public Presence", shown: profile.publicPresence.length > 0 },
+  ].filter((section) => section.shown);
 
   return (
     <div className="profile-page">
@@ -51,6 +61,8 @@ export default function PublicProfileView({
           Back to DiraPro ↗
         </Link>
       </nav>
+
+      {navSections.length > 1 ? <ProfileSectionNav sections={navSections} /> : null}
 
       <ProfileHero profile={profile} />
 

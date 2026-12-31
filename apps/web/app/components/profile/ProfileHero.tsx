@@ -16,7 +16,7 @@ export default function ProfileHero({ profile }: ProfileHeroProps) {
     "#public-presence";
 
   return (
-    <section className="profile-hero">
+    <section className="profile-hero" id="identity">
       <div className="profile-hero-copy hero-enter">
         <p className="eyebrow">PROFESSIONAL IDENTITY</p>
 
