@@ -7,22 +7,25 @@ import {
 } from "../app/lib/platform/supabase/confirmation.ts";
 
 class FakeConfirmationClient implements ConfirmationClient {
-  verified: { token_hash: string; type: "signup" } | null = null;
+  verified: { token_hash: string; type: "signup" | "recovery" } | null = null;
   exchangedCode: string | null = null;
+  flowId: string | undefined;
   session: { access_token: string; refresh_token: string } | null = null;
+  result: { error: { message: string } | null; data?: { session: { refresh_token: string; user: { id: string } } | null; redirectType?: string | null } } = { error: null };
 
   readonly auth = {
-    verifyOtp: async (input: { token_hash: string; type: "signup" }) => {
+    verifyOtp: async (input: { token_hash: string; type: "signup" | "recovery" }) => {
       this.verified = input;
-      return { error: null };
+      return this.result;
     },
-    exchangeCodeForSession: async (code: string) => {
+    exchangeCodeForSession: async (code: string, options?: { flowId?: string }) => {
       this.exchangedCode = code;
-      return { error: null };
+      this.flowId = options?.flowId;
+      return this.result;
     },
     setSession: async (input: { access_token: string; refresh_token: string }) => {
       this.session = input;
-      return { error: null };
+      return this.result;
     },
   };
 }
@@ -31,6 +34,7 @@ function handlers(client: FakeConfirmationClient, disabled = false) {
   return createConfirmationHandlers({
     accountsDisabled: () => disabled,
     createClient: async () => client,
+    markRecovery: async () => {},
   });
 }
 
@@ -85,6 +89,71 @@ describe("Supabase email confirmation callback", () => {
     assert.equal(response.status, 303);
     assert.equal(response.headers.get("location"), "https://dira.example/onboarding");
     assert.equal(client.exchangedCode, "auth-code");
+  });
+
+  test("recovery PKCE verifies the code and redirects to reset with a session grant", async () => {
+    const client = new FakeConfirmationClient();
+    const session = { refresh_token: "recovery-refresh", user: { id: "owner-id" } };
+    client.result = { error: null, data: { session, redirectType: "recovery" } };
+    let granted: typeof session | undefined;
+    const callback = createConfirmationHandlers({
+      accountsDisabled: () => false,
+      createClient: async () => client,
+      markRecovery: async (value) => { granted = value; },
+    });
+    const response = await callback.GET(request("/auth/confirm?next=%2Freset-password&code=valid-code&sb_flow_id=flow-id"));
+    assert.equal(response.headers.get("location"), "https://dira.example/reset-password");
+    assert.equal(client.exchangedCode, "valid-code");
+    assert.equal(client.flowId, "flow-id");
+    assert.deepEqual(granted, session);
+    assert.equal(response.headers.get("cache-control"), "private, no-store");
+  });
+
+  test("recovery OTP verification supports another device and rejects expired or invalid links", async () => {
+    const client = new FakeConfirmationClient();
+    const session = { refresh_token: "recovery-refresh", user: { id: "owner-id" } };
+    client.result = { error: null, data: { session } };
+    const granted: (typeof session)[] = [];
+    const callback = createConfirmationHandlers({
+      accountsDisabled: () => false,
+      createClient: async () => client,
+      markRecovery: async (value) => { granted.push(value); },
+    });
+
+    const valid = await callback.GET(request("/auth/confirm?next=%2Freset-password&token_hash=valid&type=recovery"));
+    assert.deepEqual(client.verified, { token_hash: "valid", type: "recovery" });
+    assert.equal(valid.headers.get("location"), "https://dira.example/reset-password");
+    assert.deepEqual(granted, [session]);
+    client.result = { error: { message: "expired or already used" } };
+    for (const path of [
+      "/auth/confirm?next=%2Freset-password&code=expired",
+      "/auth/confirm?next=%2Freset-password&token_hash=used&type=recovery",
+      "/auth/confirm?next=%2Freset-password&error=access_denied",
+    ]) {
+      const failed = await callback.GET(request(path));
+      assert.equal(failed.headers.get("location"), "https://dira.example/reset-password?recovery=failed");
+    }
+    assert.equal(granted.length, 1);
+  });
+
+  test("recovery fragment sessions continue to reset without changing signup confirmation", async () => {
+    const client = new FakeConfirmationClient();
+    const session = { refresh_token: "recovery-refresh", user: { id: "owner-id" } };
+    client.result = { error: null, data: { session } };
+    let granted = false;
+    const callback = createConfirmationHandlers({
+      accountsDisabled: () => false,
+      createClient: async () => client,
+      markRecovery: async () => { granted = true; },
+    });
+    const response = await callback.POST(request("/auth/confirm", "POST", {
+      access_token: "access",
+      refresh_token: "refresh",
+      next: "/reset-password",
+      type: "recovery",
+    }));
+    assert.deepEqual(await response.json(), { redirectTo: "/reset-password" });
+    assert.equal(granted, true);
   });
 
   test("rejects open redirects and cross-origin session establishment", async () => {

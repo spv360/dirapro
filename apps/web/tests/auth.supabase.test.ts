@@ -124,6 +124,19 @@ describe("Supabase authentication", () => {
     if (!unverified.ok) assert.equal(unverified.code, "EMAIL_NOT_VERIFIED");
   });
 
+  test("maps authentication service failures without treating them as invalid credentials", async () => {
+    const fake = new FakeSupabaseAuth();
+    const auth = service(fake);
+    fake.loginResponse = { data: { user: null }, error: { name: "AuthRetryableFetchError", message: "offline", status: 0 } };
+    const login = await auth.login(registration.email, registration.password);
+    assert.equal(login.ok, false);
+    if (!login.ok) assert.equal(login.code, "AUTH_UNAVAILABLE");
+    fake.signupResponse = { data: { user: null }, error: { message: "unavailable", status: 503 } };
+    const registrationResult = await auth.register(registration);
+    assert.equal(registrationResult.ok, false);
+    if (!registrationResult.ok) assert.equal(registrationResult.code, "AUTH_UNAVAILABLE");
+  });
+
   test("login uses Supabase Auth session, user validation and session-scoped logout", async () => {
     const fake = new FakeSupabaseAuth();
     const auth = service(fake);

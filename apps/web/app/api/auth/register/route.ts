@@ -11,7 +11,13 @@ export async function POST(request: Request) {
   if (!parsed.ok) return Response.json({ errors: parsed.errors }, { status: 422 });
 
   const emailRedirectTo = new URL("/auth/confirm", request.url).toString();
-  const result = await auth.register(parsed.value, { emailRedirectTo });
+  let result;
+  try {
+    result = await auth.register(parsed.value, { emailRedirectTo });
+  } catch (error) {
+    console.error("Registration failed:", error);
+    return Response.json({ error: "We could not reach the authentication service. Please try again." }, { status: 503 });
+  }
   if (!result.ok) {
     const field =
       result.code === "EMAIL_TAKEN" ? "email" :
@@ -19,7 +25,7 @@ export async function POST(request: Request) {
     const status =
       result.code === "EMAIL_TAKEN" || result.code === "USERNAME_TAKEN" ? 409 :
       result.code === "RATE_LIMITED" ? 429 :
-      result.code === "SIGNUP_DISABLED" ? 503 : 422;
+      result.code === "SIGNUP_DISABLED" || result.code === "AUTH_UNAVAILABLE" ? 503 : 422;
     return Response.json(
       { code: result.code, error: result.message, ...(field ? { errors: { [field]: result.message } } : {}) },
       { status, headers: { "Cache-Control": "private, no-store" } },

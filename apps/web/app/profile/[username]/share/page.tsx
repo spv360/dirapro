@@ -6,7 +6,7 @@ import { demoProfile } from "../../../data/profile";
 import { listAll } from "../../../lib/journey-store";
 import { profiles } from "../../../lib/platform";
 import { currentUser } from "../../../lib/platform/session";
-import { PUBLISHING_DISABLED_MESSAGE, publishingDisabled } from "../../../lib/publishing";
+import { PUBLISHING_DISABLED_MESSAGE, journeyWritesDisabled, publishingDisabled } from "../../../lib/publishing";
 import { isProfileOwner, ownerAuthConfigured } from "../../../lib/owner-auth";
 
 export const metadata = {
@@ -22,7 +22,9 @@ export default async function SharePage({ params }: SharePageProps) {
   const { username } = await params;
   const isDemo = username === demoProfile.username;
 
-  const disabled = publishingDisabled();
+  const disabled = isDemo
+    ? publishingDisabled() || process.env.DIRA_BACKEND === "supabase"
+    : journeyWritesDisabled();
   const configured = ownerAuthConfigured();
   let isOwner = false;
   let journeyProfileId = username;

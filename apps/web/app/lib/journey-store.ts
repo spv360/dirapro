@@ -2,12 +2,12 @@ import { randomUUID } from "node:crypto";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import type { JourneyInput, JourneyItem } from "../data/journey";
+import { publishingDisabled } from "./publishing";
+import { JourneyInputError, supabaseJourney } from "./platform/supabase/journey";
 
 /**
- * File-backed persistence for Journey items. It is durable across refreshes,
- * sessions and restarts on any host with a persistent disk. Serverless hosts
- * (e.g. Vercel) need this module swapped for a database + object storage; the
- * exported functions are the only surface the rest of the app depends on.
+ * Journey facade. Local persistence requires a persistent disk and is never
+ * writable on Vercel; Supabase uses the authenticated server client.
  */
 export const dataDir = () => process.env.DIRA_DATA_DIR || path.join(/*turbopackIgnore: true*/ process.cwd(), ".data");
 const dbFile = () => path.join(dataDir(), "journey.json");
@@ -39,9 +39,21 @@ async function writeAll(items: JourneyItem[]) {
   await fs.rename(temp, dbFile());
 }
 
-export async function saveUpload(name: string, bytes: Buffer) {
+export async function saveUpload(profileId: string, name: string, bytes: Buffer, mimeType: string) {
+  if (process.env.DIRA_BACKEND === "supabase") return supabaseJourney.saveUpload(profileId, name, bytes, mimeType);
+  if (publishingDisabled()) throw new Error("Local storage writes are disabled in this environment.");
   await fs.mkdir(uploadsDir(), { recursive: true });
   await fs.writeFile(path.join(/*turbopackIgnore: true*/ uploadsDir(), name), bytes);
+}
+
+export async function readUpload(profileId: string, file: string): Promise<Buffer | null> {
+  if (process.env.DIRA_BACKEND === "supabase") return supabaseJourney.readUpload(profileId, file);
+  try {
+    return await fs.readFile(path.join(uploadsDir(), file));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw error;
+  }
 }
 
 async function removeMediaFile(file: string | undefined) {
@@ -57,14 +69,17 @@ export const isPublic = (item: JourneyItem) =>
   item.status === "published" && item.visibility === "public";
 
 export async function listAll(profileId: string): Promise<JourneyItem[]> {
+  if (process.env.DIRA_BACKEND === "supabase") return supabaseJourney.listAll(profileId);
   return sortNewest((await readAll()).filter((item) => item.profileId === profileId));
 }
 
 export async function listPublic(profileId: string): Promise<JourneyItem[]> {
+  if (process.env.DIRA_BACKEND === "supabase") return supabaseJourney.listPublic(profileId);
   return (await listAll(profileId)).filter(isPublic);
 }
 
 export async function findByMediaFile(file: string): Promise<JourneyItem | null> {
+  if (process.env.DIRA_BACKEND === "supabase") return supabaseJourney.findByMediaFile(file);
   return (await readAll()).find((item) => item.media?.file === file) ?? null;
 }
 
@@ -104,15 +119,20 @@ function enforceSingleFeatured(items: JourneyItem[], keep: JourneyItem) {
 async function assertMediaAvailable(input: JourneyInput, items: JourneyItem[], selfId?: string) {
   if (!input.media) return;
   const inUse = items.some((item) => item.id !== selfId && item.media?.file === input.media?.file);
-  if (inUse) throw new Error("Media is already attached to another update.");
+  if (inUse) throw new JourneyInputError("Media is already attached to another update.");
   try {
     await fs.access(path.join(uploadsDir(), input.media.file));
-  } catch {
-    throw new Error("Uploaded media was not found. Upload it again.");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      throw new JourneyInputError("Uploaded media was not found. Upload it again.");
+    }
+    throw error;
   }
 }
 
 export function createItem(profileId: string, input: JourneyInput): Promise<JourneyItem> {
+  if (process.env.DIRA_BACKEND === "supabase") return supabaseJourney.createItem(profileId, input);
+  if (publishingDisabled()) throw new Error("Local storage writes are disabled in this environment.");
   return locked(async () => {
     const items = await readAll();
     await assertMediaAvailable(input, items);
@@ -132,6 +152,8 @@ export function createItem(profileId: string, input: JourneyInput): Promise<Jour
 }
 
 export function updateItem(id: string, profileId: string, input: JourneyInput): Promise<JourneyItem | null> {
+  if (process.env.DIRA_BACKEND === "supabase") return supabaseJourney.updateItem(id, profileId, input);
+  if (publishingDisabled()) throw new Error("Local storage writes are disabled in this environment.");
   return locked(async () => {
     const items = await readAll();
     const index = items.findIndex((item) => item.id === id && item.profileId === profileId);
@@ -150,6 +172,8 @@ export function updateItem(id: string, profileId: string, input: JourneyInput): 
 }
 
 export function deleteItem(id: string, profileId: string): Promise<boolean> {
+  if (process.env.DIRA_BACKEND === "supabase") return supabaseJourney.deleteItem(id, profileId);
+  if (publishingDisabled()) throw new Error("Local storage writes are disabled in this environment.");
   return locked(async () => {
     const items = await readAll();
     const target = items.find((item) => item.id === id && item.profileId === profileId);

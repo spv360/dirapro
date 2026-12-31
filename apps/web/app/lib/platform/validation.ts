@@ -1,5 +1,6 @@
 import {
   CONTRIBUTION_TYPES,
+  EMPLOYMENT_TYPES,
   EXPERTISE_CATEGORIES,
   LINK_PLATFORMS,
   RECOGNITION_KINDS,
@@ -201,17 +202,20 @@ export function validateList<S extends ListSection>(section: S, raw: unknown): V
         if (startDate && !MONTH.test(startDate)) errors[at("startDate")] = "Use a valid month.";
         if (endDate && !MONTH.test(endDate)) errors[at("endDate")] = "Use a valid month.";
         if (startDate && endDate && endDate < startDate) errors[at("endDate")] = "End must be after start.";
-        return { id, organization, title, employmentType: str(e.employmentType, 40), location: str(e.location, 120), startDate, endDate, current, description: str(e.description, 2000) };
+        if (e.employmentType !== undefined && !oneOf(EMPLOYMENT_TYPES, e.employmentType)) {
+          errors[at("employmentType")] = "Choose a valid employment type.";
+        }
+        return { id, organization, title, employmentType: oneOf(EMPLOYMENT_TYPES, e.employmentType) ? e.employmentType : "Full-time", location: str(e.location, 120), startDate, endDate, current, description: str(e.description, 2000) };
       }
       case "education": {
-        const institution = str(e.institution, 160);
+        const institution = str(e.institution, 120);
         const startDate = str(e.startDate, 4);
         const endDate = str(e.endDate, 4);
         if (!institution) errors[at("institution")] = "Enter an institution.";
         if (startDate && !YEAR.test(startDate)) errors[at("startDate")] = "Use a 4-digit year.";
         if (endDate && !YEAR.test(endDate)) errors[at("endDate")] = "Use a 4-digit year.";
         if (startDate && endDate && endDate < startDate) errors[at("endDate")] = "End must be after start.";
-        return { id, institution, qualification: str(e.qualification, 160), fieldOfStudy: str(e.fieldOfStudy, 160), startDate, endDate, description: str(e.description, 2000) };
+        return { id, institution, qualification: str(e.qualification, 120), fieldOfStudy: str(e.fieldOfStudy, 120), startDate, endDate, description: str(e.description, 2000) };
       }
       case "recognition": {
         const title = str(e.title, 160);
@@ -221,7 +225,7 @@ export function validateList<S extends ListSection>(section: S, raw: unknown): V
         return {
           id, title, issueDate,
           kind: oneOf(RECOGNITION_KINDS, e.kind) ? e.kind : "recognition",
-          issuer: str(e.issuer, 160),
+          issuer: str(e.issuer, 120),
           credentialUrl: optionalUrl(e.credentialUrl, errors, at("credentialUrl")),
           description: str(e.description, 1000),
         };

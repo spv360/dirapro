@@ -13,6 +13,7 @@ import {
 import type { AuthResult, ProfileRepository } from "../ports.ts";
 import { canPublish, isProfileMediaFile, isUuid, PROFILE_IMAGE_RULES } from "../validation.ts";
 import type { SupabaseServerClient } from "./server.ts";
+import { matchesSignature } from "../../media-signature.ts";
 
 type Row = Record<string, unknown>;
 type DbError = { code?: string; message: string };
@@ -151,6 +152,11 @@ async function validateMediaRef(
   const stored = await listProfileMedia(client, profileId, [storagePath]);
   const actual = stored.get(storagePath);
   if (!actual || actual.mimeType !== ref.mimeType || actual.size !== ref.size) throw new Error("INVALID_MEDIA");
+  const { data, error } = await client.storage.from("dira-media").download(storagePath);
+  if (error) throwOnError(error, "profile media validation");
+  if (!data) throw new Error("Supabase returned no profile media content.");
+  const bytes = Buffer.from(await data.arrayBuffer());
+  if (bytes.length !== ref.size || !matchesSignature(ref.mimeType, bytes)) throw new Error("INVALID_MEDIA");
   return storagePath;
 }
 
@@ -388,6 +394,7 @@ export function createSupabaseProfileRepository(
         .from("profiles")
         .select(PROFILE_PUBLIC_COLUMNS)
         .eq("username", username)
+        .eq("status", "published")
         .maybeSingle();
       throwOnError(error, "public profile lookup");
       return data ? aggregateFromRow(client, row(data, "profile")) : null;
@@ -475,10 +482,6 @@ export function createSupabaseProfileRepository(
       const profile = await ownerProfile(client);
       if (!profile) return bad("NOT_FOUND", "Profile not found.");
 
-      if (section !== "expertise" && section !== "knowledge" && section !== "portfolio") {
-        return bad("SECTION_NOT_SUPPORTED", `Supabase profile editing does not support the ${section} section yet.`);
-      }
-
       const profileId = text(profile.id);
       let payload: Row[];
       try {
@@ -490,6 +493,47 @@ export function createSupabaseProfileRepository(
                 name: item.name,
                 category: item.category,
               }));
+            case "experience":
+              return (items as SectionItems["experience"]).map((item) => ({
+                ...(item.id ? { id: item.id } : {}),
+                organization: item.organization,
+                title: item.title,
+                employment_type: item.employmentType,
+                location: item.location,
+                start_date: item.startDate,
+                end_date: item.endDate,
+                is_current: item.current,
+                description: item.description,
+              }));
+            case "education":
+              return (items as SectionItems["education"]).map((item) => ({
+                ...(item.id ? { id: item.id } : {}),
+                institution: item.institution,
+                qualification: item.qualification,
+                field_of_study: item.fieldOfStudy,
+                start_date: item.startDate,
+                end_date: item.endDate,
+                description: item.description,
+              }));
+            case "recognition":
+              return (items as SectionItems["recognition"]).map((item) => ({
+                ...(item.id ? { id: item.id } : {}),
+                kind: item.kind,
+                title: item.title,
+                issuer: item.issuer,
+                issue_date: item.issueDate,
+                credential_url: item.credentialUrl,
+                description: item.description,
+              }));
+            case "contributions":
+              return Promise.all((items as SectionItems["contributions"]).map(async (item) => ({
+                ...(item.id ? { id: item.id } : {}),
+                title: item.title,
+                type: item.type,
+                description: item.description,
+                url: item.url,
+                media_path: await validateMediaRef(client, profileId, item.media),
+              })));
             case "knowledge":
               return (items as SectionItems["knowledge"]).map((item) => ({
                 ...(item.id ? { id: item.id } : {}),
@@ -507,6 +551,13 @@ export function createSupabaseProfileRepository(
                 external_url: item.url,
                 category: item.category,
               })));
+            case "presence":
+              return (items as SectionItems["presence"]).map((item) => ({
+                ...(item.id ? { id: item.id } : {}),
+                platform: item.platform,
+                label: item.label,
+                url: item.url,
+              }));
             default:
               throw new Error(`Unsupported profile section: ${section}`);
           }

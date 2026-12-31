@@ -54,14 +54,14 @@ export function sameOrigin(request: Request): boolean {
  */
 export async function authorizeApi(
   request: Request,
-  options: { requireSession: boolean } = { requireSession: true },
+  options: { requireSession: boolean; skipOptionalSession?: boolean } = { requireSession: true },
 ): Promise<Response | { user: PublicUser | null }> {
   const mutating = !["GET", "HEAD"].includes(request.method);
   if (accountsDisabled() && (mutating || options.requireSession)) return accountsDisabledResponse();
   if (mutating && !sameOrigin(request)) {
     return Response.json({ error: "Cross-origin request rejected." }, { status: 403 });
   }
-  const user = await currentUser();
+  const user = !options.requireSession && options.skipOptionalSession ? null : await currentUser();
   if (options.requireSession && !user) {
     return Response.json({ error: "Sign in to continue." }, { status: 401 });
   }

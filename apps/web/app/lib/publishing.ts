@@ -41,6 +41,11 @@ export function accountWritesDisabled(env: Env = process.env): boolean {
   );
 }
 
+/** Only Supabase-backed Journey writes may run on Vercel. */
+export function journeyWritesDisabled(env: Env = process.env): boolean {
+  return env.DIRA_BACKEND === "supabase" ? accountWritesDisabled(env) : publishingDisabled(env);
+}
+
 function isValidSupabaseUrl(value: string | undefined): boolean {
   if (!value) return false;
   try {

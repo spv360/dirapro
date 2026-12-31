@@ -3,6 +3,7 @@
 import { useId, useRef, useState } from "react";
 import { validateImageFile } from "../../lib/platform/validation";
 import type { MediaRef } from "../../lib/platform/types";
+import { uploadMedia } from "../upload-media";
 
 type Props = {
   label: string;
@@ -23,7 +24,7 @@ export default function ImageField({ label, hint, value, profileId, onChange, sh
 
   const src = localPreview ?? (value ? `/api/media/profile/${profileId}/${value.file}` : null);
 
-  function upload(file: File) {
+  async function upload(file: File) {
     const problem = validateImageFile(file);
     if (problem) {
       setError(problem);
@@ -34,39 +35,16 @@ export default function ImageField({ label, hint, value, profileId, onChange, sh
     setLocalPreview(preview);
     setProgress(0);
 
-    const body = new FormData();
-    body.append("file", file);
-    const xhr = new XMLHttpRequest();
-    xhr.open("POST", "/api/profile/media");
-    xhr.upload.onprogress = (e) => {
-      if (e.lengthComputable) setProgress(Math.round((e.loaded / e.total) * 100));
-    };
-    xhr.onerror = () => {
+    try {
+      const media = await uploadMedia<MediaRef>("/api/profile/media", file, setProgress);
+      onChange(media);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Upload failed.");
+    } finally {
       setProgress(null);
       setLocalPreview(null);
       URL.revokeObjectURL(preview);
-      setError("Upload failed. Check your connection and try again.");
-    };
-    xhr.onload = () => {
-      setProgress(null);
-      let payload: { media?: MediaRef; error?: string } = {};
-      try {
-        payload = JSON.parse(xhr.responseText);
-      } catch {
-        /* non-JSON error body */
-      }
-      if (xhr.status === 201 && payload.media) {
-        onChange(payload.media);
-        // The stored file now backs the preview.
-        setLocalPreview(null);
-        URL.revokeObjectURL(preview);
-      } else {
-        setLocalPreview(null);
-        URL.revokeObjectURL(preview);
-        setError(payload.error ?? "Upload failed.");
-      }
-    };
-    xhr.send(body);
+    }
   }
 
   const uploading = progress !== null;

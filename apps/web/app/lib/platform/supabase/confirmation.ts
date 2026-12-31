@@ -1,16 +1,22 @@
 type ConfirmationError = { message: string } | null;
+type RecoverySession = { refresh_token: string; user: { id: string } };
+type ConfirmationResult = {
+  error: ConfirmationError;
+  data?: { session: RecoverySession | null; redirectType?: string | null };
+};
 
 export type ConfirmationClient = {
   auth: {
-    verifyOtp(input: { token_hash: string; type: "signup" }): Promise<{ error: ConfirmationError }>;
-    exchangeCodeForSession(code: string): Promise<{ error: ConfirmationError }>;
-    setSession(input: { access_token: string; refresh_token: string }): Promise<{ error: ConfirmationError }>;
+    verifyOtp(input: { token_hash: string; type: "signup" | "recovery" }): Promise<ConfirmationResult>;
+    exchangeCodeForSession(code: string, options?: { flowId?: string }): Promise<ConfirmationResult>;
+    setSession(input: { access_token: string; refresh_token: string }): Promise<ConfirmationResult>;
   };
 };
 
 type ConfirmationDependencies = {
   accountsDisabled(): boolean;
   createClient(requireWritableCookies: boolean): Promise<ConfirmationClient>;
+  markRecovery(session: RecoverySession): Promise<void>;
 };
 
 const noStore = { "Cache-Control": "private, no-store" };
@@ -48,9 +54,14 @@ function confirmationPage(): Response {
         const params = new URLSearchParams(location.hash.slice(1));
         const accessToken = params.get("access_token");
         const refreshToken = params.get("refresh_token");
+        const type = params.get("type");
         const next = new URL(location.href).searchParams.get("next");
         history.replaceState(null, "", location.pathname + location.search);
         if (!accessToken || !refreshToken) {
+          if (next === "/reset-password") {
+            location.replace("/reset-password?recovery=failed");
+            return;
+          }
           status.textContent = "This confirmation link is invalid or has expired.";
           return;
         }
@@ -58,12 +69,16 @@ function confirmationPage(): Response {
           method: "POST",
           credentials: "same-origin",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ access_token: accessToken, refresh_token: refreshToken, next })
+          body: JSON.stringify({ access_token: accessToken, refresh_token: refreshToken, next, type })
         }).then(async (response) => {
           const result = await response.json();
           if (!response.ok || typeof result.redirectTo !== "string") throw new Error("Confirmation failed");
           location.replace(result.redirectTo);
         }).catch(() => {
+          if (next === "/reset-password") {
+            location.replace("/reset-password?recovery=failed");
+            return;
+          }
           status.textContent = "We could not confirm your email. The link may have expired; please try signing in or register again.";
         });
       })();
@@ -86,8 +101,10 @@ export function createConfirmationHandlers(dependencies: ConfirmationDependencie
       if (dependencies.accountsDisabled()) return redirect(request, "/login?verification=unavailable");
 
       const url = new URL(request.url);
+      const recoveryRequested = url.searchParams.get("next") === "/reset-password" ||
+        url.searchParams.get("type") === "recovery";
       if (url.searchParams.has("error") || url.searchParams.has("error_description")) {
-        return redirect(request, "/login?verification=failed");
+        return redirect(request, recoveryRequested ? "/reset-password?recovery=failed" : "/login?verification=failed");
       }
 
       const destination = safeConfirmationDestination(
@@ -98,13 +115,25 @@ export function createConfirmationHandlers(dependencies: ConfirmationDependencie
       const type = url.searchParams.get("type");
       const code = url.searchParams.get("code");
       if (!tokenHash && !code) return confirmationPage();
-      if (tokenHash && type !== "signup") return redirect(request, "/login?verification=failed");
+      if (tokenHash && type !== "signup" && type !== "recovery") {
+        return redirect(request, recoveryRequested ? "/reset-password?recovery=failed" : "/login?verification=failed");
+      }
 
       const supabase = await dependencies.createClient(true);
-      const { error } = tokenHash
-        ? await supabase.auth.verifyOtp({ token_hash: tokenHash, type: "signup" })
-        : await supabase.auth.exchangeCodeForSession(code!);
-      return redirect(request, error ? "/login?verification=failed" : destination);
+      const flowId = url.searchParams.get("sb_flow_id");
+      const result = tokenHash && (type === "signup" || type === "recovery")
+        ? await supabase.auth.verifyOtp({ token_hash: tokenHash, type })
+        : await supabase.auth.exchangeCodeForSession(code!, flowId ? { flowId } : undefined);
+      if (result.error) {
+        return redirect(request, recoveryRequested ? "/reset-password?recovery=failed" : "/login?verification=failed");
+      }
+      const recovery = tokenHash ? type === "recovery" : result.data?.redirectType === "recovery";
+      if (recovery) {
+        if (!result.data?.session) return redirect(request, "/reset-password?recovery=failed");
+        await dependencies.markRecovery(result.data.session);
+        return redirect(request, "/reset-password");
+      }
+      return redirect(request, destination);
     },
 
     async POST(request: Request): Promise<Response> {
@@ -152,9 +181,16 @@ export function createConfirmationHandlers(dependencies: ConfirmationDependencie
       }
 
       const supabase = await dependencies.createClient(true);
-      const { error } = await supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
-      if (error) {
+      const result = await supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
+      if (result.error) {
         return Response.json({ error: "This confirmation link is invalid or has expired." }, { status: 400, headers: noStore });
+      }
+      if (payload.type === "recovery" && payload.next === "/reset-password") {
+        if (!result.data?.session) {
+          return Response.json({ error: "This recovery link is invalid or has expired." }, { status: 400, headers: noStore });
+        }
+        await dependencies.markRecovery(result.data.session);
+        return Response.json({ redirectTo: "/reset-password" }, { headers: noStore });
       }
       const destination = safeConfirmationDestination(
         request,

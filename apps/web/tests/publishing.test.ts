@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
   PUBLISHING_DISABLED_CODE,
   accountWritesDisabled,
+  journeyWritesDisabled,
   publishingDisabled,
   publishingDisabledResponse,
 } from "../app/lib/publishing.ts";
@@ -40,10 +41,12 @@ test("account writes: local development stays enabled", () => {
   assert.equal(accountWritesDisabled({ DIRA_PUBLISHING_DISABLED: "true" }), true);
 });
 
-test("account writes: Preview with Supabase is enabled, Journey/media stay blocked", () => {
+test("Preview enables only Supabase-backed Journey writes", () => {
   const env = { VERCEL: "1", VERCEL_ENV: "preview", ...supabase };
   assert.equal(accountWritesDisabled(env), false);
   assert.equal(publishingDisabled(env), true);
+  assert.equal(journeyWritesDisabled(env), false);
+  assert.equal(journeyWritesDisabled({ VERCEL: "1", VERCEL_ENV: "preview", DIRA_BACKEND: "local" }), true);
 });
 
 test("account writes: Preview fails closed without valid Supabase setup", () => {
@@ -111,9 +114,11 @@ test("account writes: Production requires the explicit flag plus valid Supabase 
   assert.equal(accountWritesDisabled({ ...enabled, DIRA_PUBLISHING_DISABLED: "true" }), true);
 });
 
-test("account writes: the production flag never enables Journey/media or other environments", () => {
+test("production flag enables Supabase Journey but never filesystem writes or other environments", () => {
   const enabled = { VERCEL: "1", VERCEL_ENV: "production", DIRA_ENABLE_ACCOUNT_WRITES: "true", ...supabase };
   assert.equal(publishingDisabled(enabled), true);
+  assert.equal(journeyWritesDisabled(enabled), false);
+  assert.equal(journeyWritesDisabled({ ...enabled, DIRA_BACKEND: "local" }), true);
   assert.equal(accountWritesDisabled({ ...enabled, VERCEL_ENV: "development" }), true);
   assert.equal(accountWritesDisabled({ ...enabled, VERCEL_ENV: undefined }), true);
 });
