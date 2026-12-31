@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { canPublish, profileCompletion, validateAbout, validateList, validatePassword, validateRegistration, validateUsername } from "../app/lib/platform/validation.ts";
+import { canPublish, profileAreas, profileCompletion, validateAbout, validateList, validatePassword, validateRegistration, validateUsername } from "../app/lib/platform/validation.ts";
 import { toDiraProfile } from "../app/lib/platform/to-profile.ts";
 import type { ProfileAggregate } from "../app/lib/platform/types.ts";
 
@@ -111,6 +111,42 @@ describe("completion and mapping", () => {
   test("a new profile cannot publish and is 0% complete", () => {
     assert.equal(canPublish(empty), false);
     assert.equal(profileCompletion(empty).percent, 0);
+  });
+  const noJourney = { published: 0, total: 0 };
+  const coreFilled: ProfileAggregate = {
+    ...empty,
+    profile: { ...empty.profile, headline: "Cardiologist", location: "Pune", biography: "Bio.", profileImage: { file: "a.png" } as never },
+    expertise: [{ name: "Cardiology" } as never],
+  };
+  test("empty optional sections do not block completion", () => {
+    assert.equal(profileCompletion(coreFilled).percent, 100);
+    const areas = profileAreas(coreFilled, noJourney);
+    assert.equal(areas.length, 10);
+    assert.ok(areas.filter((a) => a.core).every((a) => a.state === "complete"));
+    assert.ok(areas.filter((a) => !a.core).every((a) => a.state === "empty"));
+  });
+  test("a fully completed profile has all ten areas complete", () => {
+    const full = {
+      ...coreFilled,
+      experience: [{}], education: [{}], recognition: [{}], contributions: [{}], knowledge: [{}], links: [{}],
+    } as unknown as ProfileAggregate;
+    assert.ok(profileAreas(full, { published: 1, total: 1 }).every((a) => a.state === "complete"));
+    assert.deepEqual(profileCompletion(full), { percent: 100, missing: [] });
+  });
+  test("a partial profile names what is missing and where to add it", () => {
+    const partial = { ...coreFilled, profile: { ...coreFilled.profile, biography: "", profileImage: null } };
+    const [identity, story] = profileAreas(partial, noJourney);
+    assert.equal(profileCompletion(partial).percent, 65);
+    assert.deepEqual([identity.state, identity.summary], ["partial", "Add your profile photograph."]);
+    assert.deepEqual([story.state, story.actions], ["partial", ["about"]]);
+  });
+  test("known-for text satisfies expertise, and only public Journey updates count", () => {
+    const knownFor = { ...coreFilled, expertise: [], profile: { ...coreFilled.profile, knownFor: "Preventive care" } };
+    assert.equal(profileCompletion(knownFor).percent, 100);
+    const journey = (published: number, total: number) => profileAreas(knownFor, { published, total }).find((a) => a.id === "journey")!;
+    assert.equal(journey(0, 2).state, "empty");
+    assert.match(journey(0, 2).summary, /not public yet/);
+    assert.equal(journey(1, 2).state, "complete");
   });
   test("maps an empty profile without sections that would crash renderers", () => {
     const mapped = toDiraProfile({ ...empty, profile: { ...empty.profile, headline: "Cardiologist" } });

@@ -4851,17 +4851,52 @@ footer {
   color: var(--accent);
 }
 
-.acct-completion {
-  margin: 32px 0 24px;
+.acct-workspace {
+  margin-top: 40px;
 }
 
-.acct-completion p {
-  margin: 10px 0 0;
-  font-size: 0.9rem;
+.acct-overview {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 20px 32px;
+  align-items: center;
+  padding: 32px 0;
+  border-top: 1px solid var(--foreground);
+}
+
+.acct-overview__percent {
+  margin: 0;
+  font-family: var(--font-editorial), Georgia, serif;
+  font-size: clamp(4rem, 12vw, 6.5rem);
+  line-height: 0.9;
+  letter-spacing: -0.05em;
+  font-variant-numeric: lining-nums;
+}
+
+.acct-overview__percent span {
+  color: var(--accent);
+  font-size: 0.35em;
+  letter-spacing: 0;
+}
+
+.acct-overview h2 {
+  margin: 0 0 6px;
+  font-family: var(--font-editorial), Georgia, serif;
+  font-size: 1.6rem;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+
+.acct-overview p:not(.acct-overview__percent) {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.92rem;
 }
 
 .acct-completion__bar {
-  height: 6px;
+  grid-column: 1 / -1;
+  height: 3px;
   background: rgba(17, 19, 24, 0.1);
 }
 
@@ -4872,6 +4907,7 @@ footer {
 }
 
 .acct-controls {
+  margin-top: 28px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -4886,34 +4922,87 @@ footer {
   letter-spacing: -0.03em;
 }
 
-.acct-sections {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1px;
-  margin: 0 0 16px;
+.acct-areas > .acct-h2 {
+  margin-bottom: 8px;
+}
+
+.acct-areas ul {
+  margin: 0;
   padding: 0;
   list-style: none;
-  border: 1px solid rgba(17, 19, 24, 0.1);
-  background: rgba(17, 19, 24, 0.1);
 }
 
-.acct-sections a {
-  display: grid;
-  gap: 4px;
-  height: 100%;
-  padding: 18px 20px;
-  background: var(--surface);
-  transition: background 180ms ease;
+.acct-areas li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 24px;
+  padding: 20px 0;
+  border-bottom: 1px solid rgba(17, 19, 24, 0.12);
 }
 
-.acct-sections a:hover,
-.acct-sections a:focus-visible {
-  background: var(--accent-soft);
+.acct-areas li > div:first-child {
+  min-width: 0;
 }
 
-.acct-sections span {
+.acct-areas h3 {
+  display: inline;
+  margin: 0 12px 0 0;
+  font-family: var(--font-editorial), Georgia, serif;
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.acct-areas li p {
+  margin: 4px 0 0;
   color: var(--muted);
-  font-size: 0.82rem;
+  font-size: 0.9rem;
+}
+
+.acct-areas li p.acct-areas__state {
+  display: inline-block;
+  margin: 0;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.acct-areas--attention .acct-areas__state {
+  color: var(--accent) !important;
+}
+
+.acct-areas--complete .acct-areas__state::before {
+  content: "✓ ";
+}
+
+.acct-areas__actions {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.acct-areas__actions a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--accent);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.acct-areas__actions a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.acct-areas--attention .acct-areas__actions a {
+  padding: 0 18px;
+  margin-top: 6px;
+  background: var(--foreground);
+  color: var(--background);
 }
 
 .acct-journey {
@@ -4985,9 +5074,27 @@ footer {
     padding: 32px 0 64px;
   }
 
-  .acct-grid,
-  .acct-sections {
+  .acct-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .acct-overview {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    padding: 24px 0;
+  }
+
+  .acct-areas li {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+
+  .acct-areas__actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 20px;
   }
 
   .acct-identity {
@@ -5007,8 +5114,7 @@ footer {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .acct-image__progress span,
-  .acct-sections a {
+  .acct-image__progress span {
     transition: none;
   }
 }

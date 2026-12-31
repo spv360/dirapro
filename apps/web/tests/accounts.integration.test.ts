@@ -218,6 +218,25 @@ describe("local accounts", () => {
     await alice.json("POST", "/api/profile/publish", { published: true });
   });
 
+  test("completion workspace reflects saved data and only the signed-in owner", async () => {
+    const carol = a();
+    assert.equal((await carol.json("POST", "/api/auth/register", account("carol"))).status, 201);
+    const dashboard = async () => (await carol.req("GET", "/dashboard")).text();
+    const state = (html: string, area: string) => new RegExp(`data-area="${area}" data-state="(\\w+)"`).exec(html)?.[1];
+
+    const fresh = await dashboard();
+    assert.equal(state(fresh, "education"), "empty");
+    assert.match(fresh, /aria-valuenow="0"/);
+    assert.doesNotMatch(fresh, /alice|City Hospital/i);
+
+    assert.equal((await carol.json("PATCH", "/api/profile", { section: "education", data: [{ institution: "AIIMS" }] })).status, 200);
+    assert.equal(state(await dashboard(), "education"), "complete");
+    // unchanged on refresh, and core percentage is unaffected by optional sections
+    const refreshed = await dashboard();
+    assert.equal(state(refreshed, "education"), "complete");
+    assert.match(refreshed, /aria-valuenow="0"/);
+  });
+
   test("portfolio CRUD, ownership and published visibility", async () => {
     const imageUpload = await alice.json("POST", "/api/profile/media", upload(PNG, "image/png"));
     assert.equal(imageUpload.status, 201);
