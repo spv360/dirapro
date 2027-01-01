@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { shareTargets } from "../../lib/share";
 
 type ProfileShareProps = {
@@ -14,12 +14,47 @@ const hasNativeShare = () => typeof navigator.share === "function";
 
 export default function ProfileShare({ url, name, headline }: ProfileShareProps) {
   const [open, setOpen] = useState(false);
+  const [closing, setClosing] = useState(false);
   const [status, setStatus] = useState("");
   const panelId = useId();
   const trigger = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLInputElement>(null);
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // False on the server so the markup matches before the browser is inspected.
   const nativeShare = useSyncExternalStore(noSubscription, hasNativeShare, () => false);
+
+  useEffect(() => () => {
+    if (closeTimer.current) clearTimeout(closeTimer.current);
+  }, []);
+
+  function closePanel() {
+    if (closing) return;
+    setClosing(true);
+    closeTimer.current = setTimeout(() => {
+      setOpen(false);
+      setClosing(false);
+      trigger.current?.focus();
+    }, 180);
+  }
+
+  function togglePanel() {
+    if (closeTimer.current) {
+      clearTimeout(closeTimer.current);
+      closeTimer.current = null;
+    }
+    if (closing) {
+      setClosing(false);
+      setStatus("");
+      return;
+    }
+    if (open) {
+      closePanel();
+      return;
+    }
+    setClosing(false);
+    setOpen(true);
+    setStatus("");
+  }
 
   async function copy(success = "Profile link copied.") {
     setStatus("");
@@ -50,10 +85,7 @@ export default function ProfileShare({ url, name, headline }: ProfileShareProps)
         className="profile-share-trigger"
         aria-expanded={open}
         aria-controls={panelId}
-        onClick={() => {
-          setOpen(!open);
-          setStatus("");
-        }}
+        onClick={togglePanel}
       >
         Share profile
       </button>
@@ -61,15 +93,26 @@ export default function ProfileShare({ url, name, headline }: ProfileShareProps)
       {open ? (
         <div
           id={panelId}
-          className="profile-share-panel"
+          className={`profile-share-panel${closing ? " profile-share-panel--closing" : ""}`}
           role="group"
           aria-label="Share this profile"
           onKeyDown={(event) => {
             if (event.key !== "Escape") return;
-            setOpen(false);
-            trigger.current?.focus();
+            closePanel();
           }}
         >
+          <div className="profile-share-heading">
+            <p>Share profile</p>
+            <button
+              type="button"
+              className="profile-share-close"
+              aria-label="Close share panel"
+              onClick={closePanel}
+            >
+              <span aria-hidden="true">×</span>
+            </button>
+          </div>
+
           <div className="profile-share-link">
             <input ref={input} type="text" readOnly value={url} aria-label="Profile link" onFocus={(e) => e.target.select()} />
             <button type="button" onClick={() => copy()}>Copy link</button>

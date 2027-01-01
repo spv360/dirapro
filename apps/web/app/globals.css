@@ -1612,6 +1612,66 @@ footer {
   border: 1px solid rgba(17, 19, 24, 0.08);
   border-radius: 18px;
   background: rgba(255, 255, 255, 0.85);
+  animation: profile-share-open 180ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.profile-share-panel--closing {
+  animation: profile-share-close 180ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  pointer-events: none;
+}
+
+@keyframes profile-share-open {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes profile-share-close {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.985);
+  }
+}
+
+.profile-share-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.profile-share-heading p {
+  margin: 0;
+  font-family: var(--font-editorial), Georgia, serif;
+  font-size: 1.08rem;
+  font-weight: 600;
+}
+
+.profile-share-close {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  font-size: 1.55rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.profile-share-close:hover {
+  background: rgba(17, 19, 24, 0.06);
 }
 
 .profile-share-link {
@@ -5232,7 +5292,7 @@ footer {
     align-items: stretch;
     gap: 0;
     width: min(calc(100% - 32px), var(--container));
-    padding: 16px 0 64px;
+    padding: 12px 0 48px;
   }
 
   /* Lets the portrait and "Known for" be ordered around the identity copy */
@@ -5249,7 +5309,7 @@ footer {
   .profile-portrait {
     order: -1;
     z-index: 1;
-    height: min(104vw, 460px);
+    height: min(92vw, 420px);
     min-height: 0;
     margin: 0;
     border-radius: 24px;
@@ -5265,13 +5325,17 @@ footer {
   }
 
   .profile-portrait-photo {
-    inset: 0;
-    width: 100%;
-    height: 100%;
+    inset: auto auto 18px 18px;
+    width: clamp(112px, 32vw, 128px);
+    height: clamp(112px, 32vw, 128px);
     object-position: center top;
-    border: 0;
-    border-radius: 0;
-    box-shadow: none;
+    border: 3px solid rgba(255, 255, 255, 0.92);
+    border-radius: 50%;
+    box-shadow: 0 18px 44px rgba(17, 19, 24, 0.24);
+  }
+
+  .profile-portrait:not(:has(.profile-portrait-cover)) .profile-portrait-photo {
+    inset: auto 18px 18px;
   }
 
   .profile-portrait-mark {
@@ -5303,26 +5367,28 @@ footer {
   }
 
   .profile-hero h1 {
-    margin-top: 28px;
-    font-size: clamp(2.7rem, 13vw, 4rem);
+    margin-top: 22px;
+    font-size: clamp(2.5rem, 11.5vw, 3.5rem);
     line-height: 0.94;
     letter-spacing: -0.05em;
     overflow-wrap: break-word;
+    word-break: normal;
     text-wrap: balance;
   }
 
   .profile-hero h2 {
-    margin-top: 14px;
-    font-size: clamp(1.3rem, 6vw, 1.55rem);
-    line-height: 1.18;
+    margin-top: 12px;
+    font-size: clamp(1.25rem, 5.5vw, 1.5rem);
+    line-height: 1.2;
     letter-spacing: -0.02em;
     overflow-wrap: break-word;
+    word-break: normal;
     text-wrap: balance;
   }
 
   .profile-location {
-    margin-top: 16px;
-    padding-top: 14px;
+    margin-top: 14px;
+    padding-top: 12px;
     border-top: 1px solid rgba(17, 19, 24, 0.12);
     font-size: 0.7rem;
     line-height: 1.6;
@@ -5350,14 +5416,14 @@ footer {
   }
 
   .profile-summary {
-    margin-top: 26px;
+    margin-top: 20px;
     font-size: 0.98rem;
     line-height: 1.75;
   }
 
   .profile-hero-actions {
-    gap: 4px 24px;
-    margin-top: 16px;
+    gap: 2px 18px;
+    margin-top: 10px;
   }
 
   .profile-text-link {
@@ -5370,7 +5436,7 @@ footer {
   .profile-hero-signals {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
-    margin-top: 22px;
+    margin-top: 18px;
   }
 
   .profile-hero-signals li {
@@ -5396,7 +5462,71 @@ footer {
     order: 1;
     position: relative;
     z-index: 1;
-    padding: 40px 0 0;
+    padding: 22px 0 0;
+  }
+
+  .profile-panel-kicker {
+    margin: 0 0 8px;
+  }
+
+  .profile-panel-list {
+    margin: 0;
+  }
+
+  .profile-panel-list li {
+    font-size: 0.92rem;
+    line-height: 1.5;
+  }
+
+  .profile-panel-note {
+    display: none;
+  }
+
+  .profile-share-panel {
+    flex-basis: 100%;
+    width: 100%;
+    max-width: none;
+    padding: 12px;
+    border-radius: 16px;
+  }
+
+  .profile-share-heading {
+    min-height: 44px;
+  }
+
+  .profile-share-link {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .profile-share-link input,
+  .profile-share-link button {
+    min-height: 44px;
+  }
+
+  .profile-share-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .profile-share-link button,
+  .profile-share-options a,
+  .profile-share-options button {
+    min-width: 0;
+    min-height: 48px;
+  }
+
+  .profile-share-options li {
+    min-width: 0;
+  }
+
+  .profile-share-options a,
+  .profile-share-options button {
+    overflow-wrap: anywhere;
+  }
+
+  .profile-share-status {
+    min-height: 0;
+    line-height: 1.45;
   }
 }
 
@@ -5413,7 +5543,13 @@ footer {
 @media (max-width: 640px) {
   /* Keeps anchored and keyboard-focused content clear of the sticky bar */
   html:has(.profile-section-nav) {
-    scroll-padding-top: 46px;
+    scroll-padding-top: 60px;
+  }
+
+  .profile-section,
+  .profile-closeout,
+  .profile-story-grid {
+    scroll-margin-top: 56px;
   }
 
   .profile-section-nav {
