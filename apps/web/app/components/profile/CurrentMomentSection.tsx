@@ -27,21 +27,31 @@ export default function CurrentMomentSection({ moment }: CurrentMomentSectionPro
   }, [isPaused, moment.moments.length]);
 
   useEffect(() => {
-    const handleVisibilityChange = () => setIsPaused(document.hidden);
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const handleVisibilityChange = () => setIsPaused(document.hidden || motion.matches);
+    const handleMotionChange = () => setIsPaused(document.hidden || motion.matches);
     document.addEventListener("visibilitychange", handleVisibilityChange);
+    motion.addEventListener("change", handleMotionChange);
 
-    return () => document.removeEventListener("visibilitychange", handleVisibilityChange);
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      motion.removeEventListener("change", handleMotionChange);
+    };
   }, []);
+
+  function resumeIfAllowed() {
+    setIsPaused(document.hidden || window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  }
 
   return (
     <section
       className="profile-current-moment"
       id="current-moment"
       onMouseEnter={() => setIsPaused(true)}
-      onMouseLeave={() => setIsPaused(false)}
+      onMouseLeave={resumeIfAllowed}
       onFocus={() => setIsPaused(true)}
       onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) setIsPaused(false);
+        if (!event.currentTarget.contains(event.relatedTarget)) resumeIfAllowed();
       }}
     >
       <div className="profile-current-moment__intro">

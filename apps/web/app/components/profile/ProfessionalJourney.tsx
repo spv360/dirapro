@@ -63,6 +63,10 @@ export default function ProfessionalJourney({ items, username, isOwner }: Profes
           ))}
         </div>
       ) : null}
+
+      {items.length >= 4 ? (
+        <a className="profile-journey__top" href="#journey">Back to top of journey ↑</a>
+      ) : null}
     </section>
   );
 }
