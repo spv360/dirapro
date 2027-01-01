@@ -34,13 +34,14 @@ export default function ExperienceSection({
             </div>
 
             <div className="appointment-card__body">
+              <h3>{item.title}</h3>
+              <p className="appointment-organization">{item.organization}</p>
+
               <div className="appointment-card__meta">
                 <span>{item.organizationType}</span>
                 {item.location ? <span>{item.location}</span> : null}
               </div>
 
-              <h3>{item.title}</h3>
-              <p className="appointment-organization">{item.organization}</p>
               <p className="appointment-summary">{item.summary}</p>
 
               <ul className="appointment-responsibilities">

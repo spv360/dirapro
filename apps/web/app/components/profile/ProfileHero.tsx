@@ -13,9 +13,11 @@ type ProfileHeroProps = {
 export default function ProfileHero({ profile, shareUrl }: ProfileHeroProps) {
   const featuredLinks = profile.publicPresence.filter((link) => link.featured);
   const heroSignals = profile.evidence.slice(0, 4);
+  const hasBiography = Boolean(profile.identity.biography || profile.appointments.length);
+  const hasPublicPresence = profile.publicPresence.length > 0;
   const connectUrl =
     profile.publicPresence.find((link) => link.platform === "LinkedIn")?.url ??
-    "#public-presence";
+    (hasPublicPresence ? "#public-presence" : undefined);
 
   return (
     <section className="profile-hero" id="identity">
@@ -33,13 +35,17 @@ export default function ProfileHero({ profile, shareUrl }: ProfileHeroProps) {
         />
 
         <div className="profile-hero-actions">
-          <Link href="#biography" className="profile-text-link">
-            Read biography
-          </Link>
+          {hasBiography ? (
+            <Link href="#biography" className="profile-text-link">
+              Read biography
+            </Link>
+          ) : null}
 
-          <Link href="#public-presence" className="profile-text-link">
-            View official presence
-          </Link>
+          {hasPublicPresence ? (
+            <Link href="#public-presence" className="profile-text-link">
+              View official presence
+            </Link>
+          ) : null}
 
           {shareUrl ? (
             <ProfileShare url={shareUrl} name={profile.identity.name} headline={profile.identity.headline} />
@@ -55,7 +61,7 @@ export default function ProfileHero({ profile, shareUrl }: ProfileHeroProps) {
           ))}
         </ul>
 
-        {profile.connection.enabled ? (
+        {profile.connection.enabled && connectUrl ? (
           <a
             href={connectUrl}
             className="profile-connection-cta"

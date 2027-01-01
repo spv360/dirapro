@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { shareTargets } from "../../lib/share";
 
 type ProfileShareProps = {
@@ -27,7 +27,7 @@ export default function ProfileShare({ url, name, headline }: ProfileShareProps)
     if (closeTimer.current) clearTimeout(closeTimer.current);
   }, []);
 
-  function closePanel() {
+  const closePanel = useCallback(() => {
     if (closing) return;
     setClosing(true);
     closeTimer.current = setTimeout(() => {
@@ -35,7 +35,16 @@ export default function ProfileShare({ url, name, headline }: ProfileShareProps)
       setClosing(false);
       trigger.current?.focus();
     }, 180);
-  }
+  }, [closing]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") closePanel();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [open, closePanel]);
 
   function togglePanel() {
     if (closeTimer.current) {
@@ -96,10 +105,6 @@ export default function ProfileShare({ url, name, headline }: ProfileShareProps)
           className={`profile-share-panel${closing ? " profile-share-panel--closing" : ""}`}
           role="group"
           aria-label="Share this profile"
-          onKeyDown={(event) => {
-            if (event.key !== "Escape") return;
-            closePanel();
-          }}
         >
           <div className="profile-share-heading">
             <p>Share profile</p>
